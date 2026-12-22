@@ -33,18 +33,23 @@ public enum SampleDataSeeder {
             context.delete(goal)
         }
 
-        let samplePlaces = try context.fetch(
-            FetchDescriptor<Place>(predicate: #Predicate { $0.isSampleData == true })
-        )
-        for place in samplePlaces {
-            context.delete(place)
-        }
-
         let sampleVisits = try context.fetch(
             FetchDescriptor<Visit>(predicate: #Predicate { $0.isSampleData == true })
         )
         for visit in sampleVisits {
             context.delete(visit)
+        }
+
+        let samplePlaces = try context.fetch(
+            FetchDescriptor<Place>(predicate: #Predicate { $0.isSampleData == true })
+        )
+        for place in samplePlaces {
+            let hasPersonalVisits = place.visits.contains(where: { !$0.isSampleData })
+            if hasPersonalVisits {
+                place.isSampleData = false
+            } else {
+                context.delete(place)
+            }
         }
 
         try context.save()

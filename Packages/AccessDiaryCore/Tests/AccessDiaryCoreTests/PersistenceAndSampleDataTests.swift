@@ -43,6 +43,66 @@ struct PersistenceAndSampleDataTests {
         #expect(remainingGoals.isEmpty)
     }
 
+    @Test("Clearing sample data preserves personal visits logged at a sample place")
+    @MainActor
+    func clearSampleDataPreservesPersonalVisitAtSampleClinic() throws {
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+
+        try SampleDataSeeder.seedIfEmpty(context: context)
+
+        let places = try context.fetch(FetchDescriptor<Place>())
+        let clinic = try #require(places.first(where: { $0.name == "City General Outpatient Clinic" }))
+
+        let personalVisit = Visit(
+            place: clinic,
+            visitedAt: Date(),
+            title: "Trying to enter lift",
+            isSampleData: false
+        )
+        context.insert(personalVisit)
+
+        let personalEncounter = Encounter(
+            visit: personalVisit,
+            stageOrder: 0,
+            journeyStage: .general,
+            activityAttempted: "Trying to enter lift",
+            outcome: .completedWithHumanSupport,
+            isSampleData: false
+        )
+        context.insert(personalEncounter)
+
+        let personalFactor = EnvironmentFactor(
+            encounter: personalEncounter,
+            kind: .facilitator,
+            domain: .humanSupport,
+            label: "Staff or security assistance",
+            supportSource: .staffAssistance,
+            dependability: .uncertain
+        )
+        context.insert(personalFactor)
+        try context.save()
+
+        try SampleDataSeeder.clearSampleData(context: context)
+
+        let remainingPlaces = try context.fetch(FetchDescriptor<Place>())
+        let remainingVisits = try context.fetch(FetchDescriptor<Visit>())
+        let remainingEncounters = try context.fetch(FetchDescriptor<Encounter>())
+        let remainingFactors = try context.fetch(FetchDescriptor<EnvironmentFactor>())
+        let remainingGoals = try context.fetch(FetchDescriptor<FunctionalGoal>())
+
+        #expect(remainingPlaces.count == 1)
+        #expect(remainingPlaces.first?.name == "City General Outpatient Clinic")
+        #expect(remainingPlaces.first?.isSampleData == false)
+        #expect(remainingVisits.count == 1)
+        #expect(remainingVisits.first?.title == "Trying to enter lift")
+        #expect(remainingEncounters.count == 1)
+        #expect(remainingEncounters.first?.activityAttempted == "Trying to enter lift")
+        #expect(remainingFactors.count == 1)
+        #expect(remainingFactors.first?.label == "Staff or security assistance")
+        #expect(remainingGoals.isEmpty)
+    }
+
     @Test("ConsultationSummaryFormatter renders structured user-controlled report")
     @MainActor
     func consultationFormatterBuildsReport() throws {
