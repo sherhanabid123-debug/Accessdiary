@@ -13,16 +13,36 @@ public enum SampleDataSeeder {
         case restBenchFoyer
     }
 
-    public static func seedIfEmpty(context: ModelContext, referenceDate: Date = Date()) throws {
+    private static let initialSeedFlagKey = "ad.hasCompletedInitialSampleSeed"
+
+    public static func seedIfEmpty(
+        context: ModelContext,
+        referenceDate: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) throws {
+        guard !defaults.bool(forKey: initialSeedFlagKey) else { return }
+
         let placeCount = try context.fetchCount(FetchDescriptor<Place>())
         let visitCount = try context.fetchCount(FetchDescriptor<Visit>())
-        guard placeCount == 0 && visitCount == 0 else { return }
+        let goalCount = try context.fetchCount(FetchDescriptor<FunctionalGoal>())
+        guard placeCount == 0 && visitCount == 0 && goalCount == 0 else {
+            // Existing install already has data: mark seeded without inserting sample records.
+            defaults.set(true, forKey: initialSeedFlagKey)
+            return
+        }
+
         try insertSampleStory(context: context, referenceDate: referenceDate)
+        defaults.set(true, forKey: initialSeedFlagKey)
     }
 
-    public static func resetSampleData(context: ModelContext, referenceDate: Date = Date()) throws {
+    public static func resetSampleData(
+        context: ModelContext,
+        referenceDate: Date = Date(),
+        defaults: UserDefaults = .standard
+    ) throws {
         try clearSampleData(context: context)
         try insertSampleStory(context: context, referenceDate: referenceDate)
+        defaults.set(true, forKey: initialSeedFlagKey)
     }
 
     public static func clearSampleData(context: ModelContext) throws {

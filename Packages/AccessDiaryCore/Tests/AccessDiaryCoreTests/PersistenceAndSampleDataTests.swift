@@ -5,13 +5,21 @@ import Testing
 
 @Suite("Persistence & Sample Data Tests")
 struct PersistenceAndSampleDataTests {
+    private func makeEphemeralDefaults() -> (defaults: UserDefaults, suiteName: String) {
+        let suiteName = "AccessDiaryTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        return (defaults, suiteName)
+    }
+
     @Test("SampleDataSeeder populates coherent story and clears cleanly without touching user records")
     @MainActor
     func sampleSeedAndSelectiveClear() throws {
         let container = try AccessDiarySchema.makeContainer(inMemory: true)
         let context = container.mainContext
+        let (defaults, suiteName) = makeEphemeralDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        try SampleDataSeeder.seedIfEmpty(context: context)
+        try SampleDataSeeder.seedIfEmpty(context: context, defaults: defaults)
 
         let seededPlaces = try context.fetch(FetchDescriptor<Place>())
         let seededVisits = try context.fetch(FetchDescriptor<Visit>())
@@ -48,8 +56,10 @@ struct PersistenceAndSampleDataTests {
     func clearSampleDataPreservesPersonalVisitAtSampleClinic() throws {
         let container = try AccessDiarySchema.makeContainer(inMemory: true)
         let context = container.mainContext
+        let (defaults, suiteName) = makeEphemeralDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
 
-        try SampleDataSeeder.seedIfEmpty(context: context)
+        try SampleDataSeeder.seedIfEmpty(context: context, defaults: defaults)
 
         let places = try context.fetch(FetchDescriptor<Place>())
         let clinic = try #require(places.first(where: { $0.name == "City General Outpatient Clinic" }))
@@ -108,7 +118,9 @@ struct PersistenceAndSampleDataTests {
     func consultationFormatterBuildsReport() throws {
         let container = try AccessDiarySchema.makeContainer(inMemory: true)
         let context = container.mainContext
-        try SampleDataSeeder.seedIfEmpty(context: context)
+        let (defaults, suiteName) = makeEphemeralDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        try SampleDataSeeder.seedIfEmpty(context: context, defaults: defaults)
 
         let places = try context.fetch(FetchDescriptor<Place>())
         let goals = try context.fetch(FetchDescriptor<FunctionalGoal>())
@@ -124,5 +136,50 @@ struct PersistenceAndSampleDataTests {
         #expect(markdown.contains("City General Outpatient Clinic"))
         #expect(markdown.contains("Westfield Civic Centre"))
         #expect(markdown.contains("Not a clinical assessment"))
+    }
+
+    @Test("Samples do not return after erase, existing installs set flag without seeding, and reset still loads")
+    @MainActor
+    func firstLaunchOnlySeedingFlagBehavior() throws {
+        // 1. Fresh launch seeds once, erase keeps store empty on next launch
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let (defaults, suiteName) = makeEphemeralDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        try SampleDataSeeder.seedIfEmpty(context: context, defaults: defaults)
+        #expect(try context.fetchCount(FetchDescriptor<Place>()) == 2)
+
+        for goal in try context.fetch(FetchDescriptor<FunctionalGoal>()) { context.delete(goal) }
+        for place in try context.fetch(FetchDescriptor<Place>()) { context.delete(place) }
+        for visit in try context.fetch(FetchDescriptor<Visit>()) { context.delete(visit) }
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<Place>()) == 0)
+
+        try SampleDataSeeder.seedIfEmpty(context: context, defaults: defaults)
+        #expect(try context.fetchCount(FetchDescriptor<Place>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<Visit>()) == 0)
+
+        // Manual "Load Sample Story" still works after erase
+        try SampleDataSeeder.resetSampleData(context: context, defaults: defaults)
+        #expect(try context.fetchCount(FetchDescriptor<Place>()) == 2)
+
+        // 2. Existing install with data sets flag without seeding sample records
+        let existingContainer = try AccessDiarySchema.makeContainer(inMemory: true)
+        let existingContext = existingContainer.mainContext
+        let (existingDefaults, existingSuite) = makeEphemeralDefaults()
+        defer { existingDefaults.removePersistentDomain(forName: existingSuite) }
+
+        existingContext.insert(Place(name: "My Physio", category: .healthcare, isSampleData: false))
+        try existingContext.save()
+
+        try SampleDataSeeder.seedIfEmpty(context: existingContext, defaults: existingDefaults)
+        #expect(try existingContext.fetchCount(FetchDescriptor<Place>()) == 1)
+
+        // Deleting that single place later should still not trigger sample seeding
+        for place in try existingContext.fetch(FetchDescriptor<Place>()) { existingContext.delete(place) }
+        try existingContext.save()
+        try SampleDataSeeder.seedIfEmpty(context: existingContext, defaults: existingDefaults)
+        #expect(try existingContext.fetchCount(FetchDescriptor<Place>()) == 0)
     }
 }
