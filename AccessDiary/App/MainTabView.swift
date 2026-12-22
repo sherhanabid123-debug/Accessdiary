@@ -28,5 +28,8 @@ struct MainTabView: View {
                 RehabPrivacyTabView()
             }
         }
+        .onAppear {
+            StartupSignposts.markMainTabViewFirstAppear()
+        }
     }
 }
