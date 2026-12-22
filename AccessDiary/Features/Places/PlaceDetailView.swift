@@ -4,9 +4,12 @@ import SwiftUI
 
 struct PlaceDetailView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let place: Place
 
+    @ScaledMetric(relativeTo: .caption) private var rowIconWidth: CGFloat = 18
     @State private var showingRecordSheet = false
+    @State private var showMoreDetails = false
 
     private var brief: PreparationBrief {
         PreparationEngine.makeBrief(for: place)
@@ -16,16 +19,35 @@ struct PlaceDetailView: View {
         place.sortedVisitsNewestFirst
     }
 
-    private var displayedBarriers: [FactorCount] {
-        let personal = brief.recurringBarriers.filter { $0.source == .personal }
-        let sample = brief.recurringBarriers.filter { $0.source != .personal }
-        return personal + sample.prefix(4)
+    private var mayNotBeThereWarnings: [SupportWarning] {
+        brief.uncertainSupportWarnings + brief.variableSupportNotes
     }
 
-    private var displayedFacilitators: [FactorCount] {
-        let personal = brief.helpfulFacilitators.filter { $0.source == .personal }
-        let sample = brief.helpfulFacilitators.filter { $0.source != .personal }
-        return personal + sample.prefix(4)
+    private var mayNotBeThereKeys: Set<String> {
+        Set(mayNotBeThereWarnings.map {
+            "\($0.factorLabel.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())|\($0.source.rawValue)"
+        })
+    }
+
+    private var predictableFacilitators: [FactorCount] {
+        brief.helpfulFacilitators.filter { fac in
+            let key = "\(fac.label.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())|\(fac.source.rawValue)"
+            return !mayNotBeThereKeys.contains(key)
+        }
+    }
+
+    private var userAuthoredReminders: [SourcedReminder] {
+        brief.sourcedReminders.filter(\.isUserAuthored)
+    }
+
+    private var generatedReminders: [SourcedReminder] {
+        brief.sourcedReminders.filter { !$0.isUserAuthored }
+    }
+
+    private var hasMoreDetailsContent: Bool {
+        !generatedReminders.isEmpty
+            || (brief.sourcedReminders.isEmpty && !brief.prepChecklist.isEmpty)
+            || brief.latestOutcomeDescription != nil
     }
 
     var body: some View {
@@ -62,7 +84,9 @@ struct PlaceDetailView: View {
                     .foregroundStyle(AccessTheme.primary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Spacer(minLength: 4)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 4)
+                }
 
                 if place.isSampleData {
                     SampleDataBadge()
@@ -91,22 +115,20 @@ struct PlaceDetailView: View {
 
     private var beforeYouGoCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            AccessibilityAdaptiveStack(spacing: 8, horizontalAlignment: .leading, verticalAlignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 4) {
                 Label("Before You Go", systemImage: "checklist")
                     .font(.title3.bold())
                     .foregroundStyle(AccessTheme.primary)
 
-                Spacer(minLength: 4)
-
                 if let lastVisited = brief.lastVisitedAt {
-                    Text(lastVisited.formatted(date: .abbreviated, time: .omitted))
+                    Text("Last visited \(lastVisited.formatted(date: .abbreviated, time: .omitted))")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
-                        .accessibilityLabel("Last visited \(lastVisited.formatted(date: .abbreviated, time: .omitted))")
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            // Explicit historical vs current verification notice
+            // Historical vs current verification disclaimer
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: "clock.arrow.circlepath")
                     .foregroundStyle(.secondary)
@@ -132,29 +154,20 @@ struct PlaceDetailView: View {
             .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .accessibilityElement(children: .combine)
 
-            if !brief.uncertainSupportWarnings.isEmpty {
+            // 1. May not be there (uncertain + variable support, each shown once)
+            if !mayNotBeThereWarnings.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Support That May Not Be Available Again", systemImage: "exclamationmark.bubble.fill")
+                    Label("May not be there", systemImage: "exclamationmark.bubble.fill")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(AccessTheme.uncertain)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    ForEach(brief.uncertainSupportWarnings) { warning in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("• \(warning.message)")
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                                .lineSpacing(1.5)
-                                .fixedSize(horizontal: false, vertical: true)
-
-                            if brief.hasSampleObservations {
-                                ObservationSourceBadge(
-                                    source: warning.source,
-                                    showPersonalBadge: brief.hasMixedSources
-                                )
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
+                    ForEach(mayNotBeThereWarnings) { warning in
+                        MayNotBeThereRow(
+                            warning: warning,
+                            showSourceBadge: brief.hasSampleObservations,
+                            showPersonalBadge: brief.hasMixedSources
+                        )
                     }
                 }
                 .padding(12)
@@ -162,47 +175,54 @@ struct PlaceDetailView: View {
                 .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
-            if !brief.variableSupportNotes.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Availability Varies", systemImage: "clock.badge.questionmark")
+            // 2. Watch out for (barriers)
+            if !brief.recurringBarriers.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Watch out for")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AccessTheme.variable)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(AccessTheme.barrier)
 
-                    ForEach(brief.variableSupportNotes) { note in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("• \(note.message)")
-                                .font(.caption)
-                                .foregroundStyle(.primary)
-                                .lineSpacing(1.5)
-                                .fixedSize(horizontal: false, vertical: true)
-
-                            if brief.hasSampleObservations {
-                                ObservationSourceBadge(
-                                    source: note.source,
-                                    showPersonalBadge: brief.hasMixedSources
-                                )
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
+                    ForEach(brief.recurringBarriers) { barrier in
+                        BarrierSummaryRow(
+                            barrier: barrier,
+                            showSourceBadge: brief.hasSampleObservations,
+                            showPersonalBadge: brief.hasMixedSources,
+                            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+                        )
                     }
                 }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AccessTheme.variableSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
-            if !brief.sourcedReminders.isEmpty {
+            // 3. What worked before (predictable/remaining facilitators, no duplicates)
+            if !predictableFacilitators.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Preparation Reminders")
+                    Text("What worked before")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AccessTheme.facilitator)
+
+                    ForEach(predictableFacilitators) { fac in
+                        FacilitatorSummaryRow(
+                            facilitator: fac,
+                            showSourceBadge: brief.hasSampleObservations,
+                            showPersonalBadge: brief.hasMixedSources
+                        )
+                    }
+                }
+            }
+
+            // 4. My reminders (user-authored reminders)
+            if !userAuthoredReminders.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("My reminders")
                         .font(.subheadline.weight(.semibold))
 
-                    ForEach(brief.sourcedReminders) { reminder in
+                    ForEach(userAuthoredReminders) { reminder in
                         HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "checkmark.circle")
-                                .font(.subheadline)
+                            Image(systemName: "bookmark.fill")
+                                .font(.caption)
                                 .foregroundStyle(AccessTheme.primary)
-                                .padding(.top, 2)
+                                .frame(minWidth: rowIconWidth, alignment: .center)
+                                .padding(.top, 3)
                                 .accessibilityHidden(true)
 
                             VStack(alignment: .leading, spacing: 4) {
@@ -223,74 +243,122 @@ struct PlaceDetailView: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-            } else if !brief.prepChecklist.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Preparation Reminders")
+            }
+
+            // 5. More details (generated checklist items + last visit summary)
+            if hasMoreDetailsContent {
+                Divider()
+
+                DisclosureGroup(
+                    isExpanded: Binding(
+                        get: { showMoreDetails },
+                        set: { newValue in
+                            if reduceMotion {
+                                showMoreDetails = newValue
+                            } else {
+                                withAnimation(.easeInOut(duration: 0.2)) {
+                                    showMoreDetails = newValue
+                                }
+                            }
+                        }
+                    )
+                ) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if let latestOutcome = brief.latestOutcomeDescription {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Latest Visit Summary")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text(latestOutcome)
+                                    .font(.caption)
+                                    .foregroundStyle(.primary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+
+                        if !generatedReminders.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Generated Preparation Checklist")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+
+                                ForEach(generatedReminders) { reminder in
+                                    HStack(alignment: .top, spacing: 8) {
+                                        Image(systemName: "checkmark.circle")
+                                            .font(.caption)
+                                            .foregroundStyle(AccessTheme.primary)
+                                            .padding(.top, 2)
+                                            .accessibilityHidden(true)
+
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(reminder.text)
+                                                .font(.caption)
+                                                .foregroundStyle(.primary)
+                                                .lineSpacing(1.5)
+                                                .fixedSize(horizontal: false, vertical: true)
+
+                                            if brief.hasSampleObservations {
+                                                ObservationSourceBadge(
+                                                    source: reminder.source,
+                                                    showPersonalBadge: brief.hasMixedSources
+                                                )
+                                            }
+                                        }
+                                    }
+                                    .accessibilityElement(children: .combine)
+                                }
+                            }
+                        } else if brief.sourcedReminders.isEmpty && !brief.prepChecklist.isEmpty {
+                            VStack(alignment: .leading, spacing: 6) {
+                                ForEach(brief.prepChecklist, id: \.self) { item in
+                                    Label(item, systemImage: "checkmark.circle")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.top, 8)
+                } label: {
+                    Text("More details")
                         .font(.subheadline.weight(.semibold))
-                    ForEach(brief.prepChecklist, id: \.self) { item in
-                        Label(item, systemImage: "checkmark.circle")
-                            .font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                        .foregroundStyle(AccessTheme.primary)
+                        .frame(minHeight: 44, alignment: .leading)
                 }
-            }
-
-            if !displayedBarriers.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Barriers Noted Here")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(AccessTheme.barrier)
-
-                    ForEach(displayedBarriers) { barrier in
-                        BarrierSummaryRow(
-                            barrier: barrier,
-                            showSourceBadge: brief.hasSampleObservations,
-                            showPersonalBadge: brief.hasMixedSources,
-                            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
-                        )
-                    }
-                }
-            }
-
-            if !displayedFacilitators.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("What Helped Here")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(AccessTheme.facilitator)
-
-                    ForEach(displayedFacilitators) { fac in
-                        FacilitatorSummaryRow(
-                            facilitator: fac,
-                            showSourceBadge: brief.hasSampleObservations,
-                            showPersonalBadge: brief.hasMixedSources
-                        )
-                    }
-                }
+                .accessibilityLabel("More details")
+                .accessibilityValue(showMoreDetails ? "Expanded" : "Collapsed")
+                .accessibilityHint("Shows generated preparation checklist and latest visit summary.")
             }
         }
         .accessCard()
     }
 
     private var actionButtonsRow: some View {
-        AccessibilityAdaptiveStack(spacing: 12) {
+        VStack(spacing: 10) {
             Button {
                 showingRecordSheet = true
             } label: {
                 Label("Log New Visit", systemImage: "plus.circle.fill")
                     .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: AccessTheme.minTouchTarget)
+                    .frame(maxWidth: .infinity, minHeight: 48)
             }
             .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
 
             if visits.count >= 2 {
                 NavigationLink {
                     VisitComparisonView(place: place)
                 } label: {
                     Label("Compare Visits", systemImage: "arrow.left.arrow.right")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: AccessTheme.minTouchTarget)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(Color(uiColor: .secondaryLabel))
+                .foregroundStyle(AccessTheme.primary)
             }
         }
     }
@@ -336,6 +404,45 @@ struct PlaceDetailView: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+}
+
+private struct MayNotBeThereRow: View {
+    let warning: SupportWarning
+    let showSourceBadge: Bool
+    let showPersonalBadge: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("• \(warning.message)")
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+                .lineSpacing(1.5)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    if showSourceBadge {
+                        ObservationSourceBadge(
+                            source: warning.source,
+                            showPersonalBadge: showPersonalBadge
+                        )
+                    }
+                    CompactDependabilityPill(dependability: warning.dependability)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    if showSourceBadge {
+                        ObservationSourceBadge(
+                            source: warning.source,
+                            showPersonalBadge: showPersonalBadge
+                        )
+                    }
+                    CompactDependabilityPill(dependability: warning.dependability)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -441,6 +548,7 @@ private struct BarrierSummaryRow: View {
     let showSourceBadge: Bool
     let showPersonalBadge: Bool
     let isAccessibilitySize: Bool
+    @ScaledMetric(relativeTo: .caption) private var rowIconWidth: CGFloat = 18
 
     private var showsMetadata: Bool {
         barrier.count > 1 || (showSourceBadge && (barrier.source != .personal || showPersonalBadge))
@@ -470,7 +578,7 @@ private struct BarrierSummaryRow: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(AccessTheme.barrier)
                 .font(.caption)
-                .frame(width: 16, alignment: .center)
+                .frame(minWidth: rowIconWidth, alignment: .center)
                 .padding(.top, 2)
                 .accessibilityHidden(true)
 
@@ -520,6 +628,7 @@ private struct FacilitatorSummaryRow: View {
     let facilitator: FactorCount
     let showSourceBadge: Bool
     let showPersonalBadge: Bool
+    @ScaledMetric(relativeTo: .caption) private var rowIconWidth: CGFloat = 18
 
     private var showsSource: Bool {
         showSourceBadge && (facilitator.source != .personal || showPersonalBadge)
@@ -530,7 +639,7 @@ private struct FacilitatorSummaryRow: View {
             Image(systemName: "hand.thumbsup.fill")
                 .foregroundStyle(AccessTheme.facilitator)
                 .font(.caption)
-                .frame(width: 16, alignment: .center)
+                .frame(minWidth: rowIconWidth, alignment: .center)
                 .padding(.top, 2)
                 .accessibilityHidden(true)
 
