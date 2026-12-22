@@ -116,11 +116,9 @@ struct RecordExperienceSheet: View {
                 if let preselectedPlace {
                     selectedPlaceID = preselectedPlace.id
                 } else if selectedPlaceID == nil {
-                    if let first = places.first {
-                        selectedPlaceID = first.id
-                    } else {
-                        creatingNewPlace = true
-                    }
+                    let selection = Self.defaultPlaceSelection(from: places)
+                    selectedPlaceID = selection.selectedPlaceID
+                    creatingNewPlace = selection.creatingNewPlace
                 }
                 if !isJourneyMode && stages.count == 1 {
                     stages[0].journeyStage = .general
@@ -424,6 +422,15 @@ struct RecordExperienceSheet: View {
         let sequence: [JourneyStage] = [.parking, .pathway, .entrance, .interior, .activityArea, .restArea, .exit]
         let used = Set(stages.map(\.journeyStage))
         return sequence.first(where: { !used.contains($0) }) ?? .activityArea
+    }
+
+    static func defaultPlaceSelection(from places: [Place]) -> (selectedPlaceID: UUID?, creatingNewPlace: Bool) {
+        if let latestPersonal = places
+            .filter({ !$0.isSampleData })
+            .max(by: { $0.updatedAt < $1.updatedAt }) {
+            return (latestPersonal.id, false)
+        }
+        return (places.first?.id, true)
     }
 
     private func saveVisit() {
