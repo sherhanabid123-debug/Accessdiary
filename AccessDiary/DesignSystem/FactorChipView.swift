@@ -58,7 +58,7 @@ struct FactorChipView: View {
         .background(background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(tint.opacity(0.25), lineWidth: 1)
+                .strokeBorder(tint.opacity(0.18), lineWidth: 1)
         )
         .accessibilityElement(children: onRemove == nil ? .combine : .contain)
     }

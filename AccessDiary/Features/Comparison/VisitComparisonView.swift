@@ -93,7 +93,7 @@ struct VisitComparisonView: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .accessCard(background: AccessTheme.primarySoft, border: AccessTheme.primary.opacity(0.25))
+        .accessCard(background: AccessTheme.primarySoft, border: AccessTheme.primary.opacity(0.18))
     }
 
     private func contextShiftCard(_ comparison: VisitComparison) -> some View {

@@ -14,9 +14,9 @@ public enum SampleDataSeeder {
     }
 
     public static func seedIfEmpty(context: ModelContext, referenceDate: Date = Date()) throws {
-        let existingPlaces = try context.fetch(FetchDescriptor<Place>())
-        let existingVisits = try context.fetch(FetchDescriptor<Visit>())
-        guard existingPlaces.isEmpty && existingVisits.isEmpty else { return }
+        let placeCount = try context.fetchCount(FetchDescriptor<Place>())
+        let visitCount = try context.fetchCount(FetchDescriptor<Visit>())
+        guard placeCount == 0 && visitCount == 0 else { return }
         try insertSampleStory(context: context, referenceDate: referenceDate)
     }
 
@@ -52,7 +52,7 @@ public enum SampleDataSeeder {
 
     public static func hasSampleData(context: ModelContext) throws -> Bool {
         let descriptor = FetchDescriptor<Place>(predicate: #Predicate { $0.isSampleData == true })
-        return try !context.fetch(descriptor).isEmpty
+        return try context.fetchCount(descriptor) > 0
     }
 
     private static func insertSampleStory(context: ModelContext, referenceDate: Date) throws {

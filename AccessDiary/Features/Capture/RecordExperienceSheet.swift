@@ -25,6 +25,7 @@ struct DraftEncounter: Identifiable {
 struct RecordExperienceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppPreferences.self) private var preferences
 
     @Query(sort: \Place.name) private var places: [Place]
@@ -42,6 +43,7 @@ struct RecordExperienceSheet: View {
     @State private var mobilityAidSummary: String = ""
     @State private var energyContext: EnergyContext = .unspecified
     @State private var visitContextNote: String = ""
+    @State private var isVisitContextExpanded: Bool = false
 
     @State private var stages: [DraftEncounter] = [
         DraftEncounter(journeyStage: .entrance)
@@ -74,7 +76,6 @@ struct RecordExperienceSheet: View {
             Form {
                 modeSection
                 placeSection
-                visitContextSection
 
                 ForEach(Array(stages.enumerated()), id: \.element.id) { index, _ in
                     stageSection(index: index)
@@ -92,6 +93,8 @@ struct RecordExperienceSheet: View {
                         }
                     }
                 }
+
+                visitContextSection
             }
             .navigationTitle("Record Experience")
             .navigationBarTitleDisplayMode(.inline)
@@ -203,18 +206,65 @@ struct RecordExperienceSheet: View {
         }
     }
 
+    private var visitContextSummary: String {
+        var parts: [String] = []
+        let trimmedTitle = visitTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedTitle.isEmpty {
+            parts.append(trimmedTitle)
+        }
+        let trimmedAid = mobilityAidSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedAid.isEmpty {
+            parts.append(trimmedAid)
+        }
+        if energyContext != .unspecified {
+            parts.append(energyContext.displayName)
+        }
+        if parts.isEmpty {
+            return "Label, date & time, equipment, energy, conditions"
+        }
+        return parts.joined(separator: " • ")
+    }
+
     private var visitContextSection: some View {
-        Section("Visit Context (Optional)") {
-            TextField("Visit label (e.g., Tuesday clinic visit)", text: $visitTitle)
-            DatePicker("Date", selection: $visitedAt, displayedComponents: [.date, .hourAndMinute])
-            TextField("Equipment or mobility aid used (e.g., KAFOs + cane)", text: $mobilityAidSummary)
-            Picker("Energy Context", selection: $energyContext) {
-                ForEach(EnergyContext.allCases) { item in
-                    Label(item.displayName, systemImage: item.symbolName).tag(item)
+        Section {
+            DisclosureGroup(
+                isExpanded: Binding(
+                    get: { isVisitContextExpanded },
+                    set: { newValue in
+                        if reduceMotion {
+                            isVisitContextExpanded = newValue
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                isVisitContextExpanded = newValue
+                            }
+                        }
+                    }
+                )
+            ) {
+                TextField("Visit label (e.g., Tuesday clinic visit)", text: $visitTitle)
+                DatePicker("Date", selection: $visitedAt, displayedComponents: [.date, .hourAndMinute])
+                TextField("Equipment or mobility aid used (e.g., KAFOs + cane)", text: $mobilityAidSummary)
+                Picker("Energy Context", selection: $energyContext) {
+                    ForEach(EnergyContext.allCases) { item in
+                        Label(item.displayName, systemImage: item.symbolName).tag(item)
+                    }
                 }
+                TextField("Surrounding conditions (weather, crowds, timing)", text: $visitContextNote, axis: .vertical)
+                    .lineLimit(1...3)
+            } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Visit Context (Optional)")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                    Text(visitContextSummary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Expands optional visit label, date, equipment, energy, and conditions fields.")
             }
-            TextField("Surrounding conditions (weather, crowds, timing)", text: $visitContextNote, axis: .vertical)
-                .lineLimit(1...3)
         }
     }
 
@@ -263,7 +313,8 @@ struct RecordExperienceSheet: View {
                 }
             }
 
-            TextField("What were you trying to do? (Required)", text: $stages[index].activityAttempted)
+            TextField("What were you trying to do? (Required)", text: $stages[index].activityAttempted, axis: .vertical)
+                .lineLimit(1...3)
 
             Picker("Activity Area", selection: $stages[index].activityCategory) {
                 ForEach(ActivityCategory.allCases) { category in
@@ -283,41 +334,48 @@ struct RecordExperienceSheet: View {
                     .foregroundStyle(AccessTheme.uncertain)
             }
 
-            // Factors list
-            ForEach(stages[index].factors) { factor in
-                FactorChipView(
-                    kind: factor.kind,
-                    label: factor.label,
-                    domain: factor.domain,
-                    dependability: factor.dependability
-                ) {
-                    stages[index].factors.removeAll { $0.id == factor.id }
+            VStack(alignment: .leading, spacing: 8) {
+                Text("What made it difficult or helped?")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                // Factors list
+                ForEach(stages[index].factors) { factor in
+                    FactorChipView(
+                        kind: factor.kind,
+                        label: factor.label,
+                        domain: factor.domain,
+                        dependability: factor.dependability
+                    ) {
+                        stages[index].factors.removeAll { $0.id == factor.id }
+                    }
+                }
+
+                AccessibilityAdaptiveStack(spacing: 10) {
+                    Button {
+                        activeFactorStageID = stageID
+                        initialFactorKind = .barrier
+                        showingFactorSheet = true
+                    } label: {
+                        Label("Add Barrier", systemImage: "exclamationmark.triangle")
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(AccessTheme.barrier)
+
+                    Button {
+                        activeFactorStageID = stageID
+                        initialFactorKind = .facilitator
+                        showingFactorSheet = true
+                    } label: {
+                        Label("Add Facilitator", systemImage: "hand.thumbsup")
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(AccessTheme.facilitator)
                 }
             }
-
-            AccessibilityAdaptiveStack(spacing: 10) {
-                Button {
-                    activeFactorStageID = stageID
-                    initialFactorKind = .barrier
-                    showingFactorSheet = true
-                } label: {
-                    Label("Add Barrier", systemImage: "exclamationmark.triangle")
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                }
-                .buttonStyle(.bordered)
-                .tint(AccessTheme.barrier)
-
-                Button {
-                    activeFactorStageID = stageID
-                    initialFactorKind = .facilitator
-                    showingFactorSheet = true
-                } label: {
-                    Label("Add Facilitator", systemImage: "hand.thumbsup")
-                        .frame(maxWidth: .infinity, minHeight: 40)
-                }
-                .buttonStyle(.bordered)
-                .tint(AccessTheme.facilitator)
-            }
+            .padding(.vertical, 2)
 
             // Photos
             ForEach(Array(stages[index].photos.enumerated()), id: \.element.id) { photoIndex, photo in
@@ -328,6 +386,11 @@ struct RecordExperienceSheet: View {
                             .scaledToFill()
                             .frame(maxHeight: 150)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .accessibilityLabel(
+                                photo.accessibilityDescription.isEmpty
+                                ? (photo.caption.isEmpty ? "Attached environmental photo" : photo.caption)
+                                : photo.accessibilityDescription
+                            )
                     }
                     TextField("Caption (optional)", text: $stages[index].photos[photoIndex].caption)
                     TextField("Photo description for VoiceOver", text: $stages[index].photos[photoIndex].accessibilityDescription)
@@ -341,7 +404,7 @@ struct RecordExperienceSheet: View {
 
             PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
                 Label(isProcessingPhoto ? "Processing Photo..." : "Attach Photo from Library", systemImage: "photo.badge.plus")
-                    .frame(minHeight: 40)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
             .simultaneousGesture(TapGesture().onEnded {
                 activePhotoStageID = stageID

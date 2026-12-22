@@ -5,25 +5,44 @@ import SwiftUI
 
 struct GoalsPatternsTabView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @Query(sort: \FunctionalGoal.updatedAt, order: .reverse) private var goals: [FunctionalGoal]
     @Query(sort: \Visit.visitedAt, order: .reverse) private var visits: [Visit]
     @Query(sort: \Place.name) private var places: [Place]
 
     @State private var showingAddGoal = false
+    @State private var showDetailedPatterns = false
 
     private var report: InsightsReport {
         InsightsEngine.analyze(visits: visits)
     }
 
+    private var hasSampleVisits: Bool {
+        visits.contains(where: \.isSampleData)
+    }
+
+    private var hasDetailedStatistics: Bool {
+        !report.topFacilitators.isEmpty || !report.topBarriers.isEmpty || report.totalEncounters > 0
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 22) {
                     goalsSection
-                    patternsSection
+                    patternsOverviewSection
+
+                    if hasDetailedStatistics {
+                        detailedPatternsSection
+                    }
                 }
-                .padding()
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 8)
             }
+            .safeAreaPadding(.bottom, 16)
+            .modifier(GoalsScrollEdgeModifier())
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Goals & Patterns")
             .toolbar {
@@ -41,21 +60,27 @@ struct GoalsPatternsTabView: View {
         }
     }
 
+    // MARK: - Section 1: My Goals
+
     private var goalsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Personal Functional Goals")
-                    .font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Text("My Goals")
+                    .font(.title3.bold())
                 Spacer()
                 Button("New Goal") {
                     showingAddGoal = true
                 }
                 .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 36)
+                .contentShape(Rectangle())
             }
 
-            Text("Goals value participation, comfort, and effective strategies—whether independent, adapted, or supported.")
+            Text("What you're working toward in everyday life—whether independent, adapted, or supported.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineSpacing(1.5)
+                .fixedSize(horizontal: false, vertical: true)
 
             if goals.isEmpty {
                 ContentUnavailableView(
@@ -65,61 +90,148 @@ struct GoalsPatternsTabView: View {
                 )
                 .accessCard()
             } else {
-                ForEach(goals) { goal in
-                    GoalCard(goal: goal)
+                VStack(spacing: 12) {
+                    ForEach(goals) { goal in
+                        GoalCard(goal: goal)
+                    }
                 }
             }
         }
     }
 
-    private var patternsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Personal Patterns")
-                .font(.headline)
+    // MARK: - Section 2: My Patterns
 
-            Text(report.confidenceNote)
+    private var patternsOverviewSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("My Patterns")
+                .font(.title3.bold())
+
+            Text("Understand recurring barriers, helpful strategies, and support recorded across your experiences.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+                .lineSpacing(1.5)
+                .fixedSize(horizontal: false, vertical: true)
+
+            patternSummaryMetadata
 
             if report.insights.isEmpty && report.topBarriers.isEmpty && report.topFacilitators.isEmpty {
                 Text("Record a few visits to see which environmental features help or hinder most often.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessCard()
+            } else if report.insights.isEmpty {
+                Text("No recurring highlights yet. Expand Detailed Patterns below to review individual recorded factors and support dependability.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessCard()
             } else {
-                ForEach(report.insights) { insight in
-                    HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: insight.symbolName)
-                            .font(.title3)
-                            .foregroundStyle(color(for: insight.kind))
-                            .accessibilityHidden(true)
+                VStack(spacing: 12) {
+                    ForEach(report.insights) { insight in
+                        PatternInsightCard(
+                            insight: insight,
+                            title: formattedInsightTitle(insight),
+                            explanation: formattedInsightExplanation(insight),
+                            tint: color(for: insight.kind)
+                        )
+                    }
+                }
+            }
+        }
+    }
 
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(insight.title)
-                                .font(.subheadline.weight(.semibold))
-                            Text(insight.explanation)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+    private var patternSummaryMetadata: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(formattedPatternSummary(report: report))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineSpacing(1.5)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if hasSampleVisits {
+                HStack(spacing: 6) {
+                    Image(systemName: "sparkles")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(AccessTheme.sampleAccent)
+                        .accessibilityHidden(true)
+
+                    Text("Includes sample experiences for demonstration.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    AccessTheme.sampleSoft,
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                )
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    // MARK: - Section 3: Detailed Patterns
+
+    private var detailedPatternsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            DisclosureGroup(
+                isExpanded: Binding(
+                    get: { showDetailedPatterns },
+                    set: { newValue in
+                        if reduceMotion {
+                            showDetailedPatterns = newValue
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                showDetailedPatterns = newValue
+                            }
                         }
                     }
-                    .accessCard()
-                }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 14) {
+                    if !report.topFacilitators.isEmpty || !report.topBarriers.isEmpty {
+                        frequencyChartCard
+                    }
 
-                if !report.topFacilitators.isEmpty || !report.topBarriers.isEmpty {
-                    frequencyChartCard
+                    dependabilitySummaryCard
                 }
-
-                dependabilitySummaryCard
+                .padding(.top, 12)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Detailed Patterns")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    Text("Environmental factor frequencies and support dependability")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, 2)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Expands detailed charts and support dependability counts.")
             }
+            .accessCard()
         }
     }
 
     private var frequencyChartCard: some View {
         let combined = Array((report.topFacilitators.prefix(3) + report.topBarriers.prefix(3)).prefix(6))
+        let counts = combined.map(\.count)
+        let maxCount = counts.max() ?? 1
+        let allEqual = Set(counts).count == 1
+        let xScaleUpper = maxCount == 1 ? 2 : maxCount
+
         return VStack(alignment: .leading, spacing: 10) {
             Text("Most Recorded Environmental Factors")
                 .font(.subheadline.weight(.semibold))
+
+            if allEqual && !combined.isEmpty {
+                Text(maxCount == 1
+                     ? "Each factor was recorded once."
+                     : "Each factor was recorded \(maxCount) times.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             Chart(combined) { item in
                 BarMark(
@@ -127,14 +239,28 @@ struct GoalsPatternsTabView: View {
                     y: .value("Factor", item.label)
                 )
                 .foregroundStyle(item.kind == .barrier ? AccessTheme.barrier : AccessTheme.facilitator)
+                .cornerRadius(4)
                 .annotation(position: .trailing) {
                     Text("\(item.count)")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
             }
-            .chartXAxis(.hidden)
-            .frame(height: CGFloat(max(combined.count, 1) * 38))
+            .chartXScale(domain: 0...xScaleUpper)
+            .chartXAxis {
+                if xScaleUpper <= 5 {
+                    AxisMarks(values: Array(0...xScaleUpper)) {
+                        AxisGridLine()
+                        AxisValueLabel()
+                    }
+                } else {
+                    AxisMarks(values: .automatic(desiredCount: 4)) {
+                        AxisGridLine()
+                        AxisValueLabel()
+                    }
+                }
+            }
+            .frame(height: CGFloat(max(combined.count, 1) * 44))
             .accessibilityLabel("Chart of most frequently recorded environmental barriers and facilitators")
 
             HStack(spacing: 16) {
@@ -145,26 +271,80 @@ struct GoalsPatternsTabView: View {
                     .font(.caption2)
                     .foregroundStyle(AccessTheme.barrier)
             }
+            .padding(.top, 2)
         }
-        .accessCard()
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
     private var dependabilitySummaryCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             Text("Facilitator Dependability Across Visits")
                 .font(.subheadline.weight(.semibold))
 
             ForEach(report.dependabilityBreakdown) { item in
-                HStack {
+                AccessibilityAdaptiveStack(spacing: 8, horizontalAlignment: .leading, verticalAlignment: .center) {
                     DependabilityBadge(dependability: item.dependability, compact: false)
-                    Spacer()
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: true)
+
+                    Spacer(minLength: 4)
+
                     Text("\(item.count) recorded")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
+                .accessibilityElement(children: .combine)
             }
+
+            Text("Counts reflect past facilitators recorded across visits and do not guarantee future availability.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineSpacing(1.5)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 2)
         }
-        .accessCard()
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    // MARK: - Presentation Formatting Helpers
+
+    private func formattedPatternSummary(report: InsightsReport) -> String {
+        let visitWord = report.totalVisits == 1 ? "recorded visit" : "recorded visits"
+        let momentWord = report.totalEncounters == 1 ? "activity moment" : "activity moments"
+        if report.totalVisits < 3 {
+            return "Limited history so far (\(report.totalVisits) \(visitWord), \(report.totalEncounters) \(momentWord)). Patterns become clearer as you document more experiences."
+        }
+        return "Derived from \(report.totalVisits) \(visitWord) and \(report.totalEncounters) \(momentWord) stored on this device — not a clinical assessment."
+    }
+
+    private func formattedInsightTitle(_ insight: InsightItem) -> String {
+        let count = insight.evidenceCount
+        if insight.id == "human-support-count" {
+            let momentWord = count == 1 ? "activity moment" : "activity moments"
+            return "\(count) \(momentWord) relied on human support"
+        }
+        if insight.id == "adapted-count" {
+            let momentWord = count == 1 ? "activity moment" : "activity moments"
+            return "Alternative routes or pacing were used in \(count) \(momentWord)"
+        }
+        return insight.title
+    }
+
+    private func formattedInsightExplanation(_ insight: InsightItem) -> String {
+        let count = insight.evidenceCount
+        if insight.id.hasPrefix("domain-barrier-") {
+            let timeWord = count == 1 ? "time" : "times"
+            return "Logged \(count) \(timeWord) across your recorded experiences."
+        }
+        if insight.id.hasPrefix("top-fac-") {
+            let expWord = count == 1 ? "recorded experience" : "recorded experiences"
+            return "Recorded as a helpful facilitator in \(count) \(expWord)."
+        }
+        return insight.explanation
     }
 
     private func color(for kind: FactorKind?) -> Color {
@@ -176,68 +356,223 @@ struct GoalsPatternsTabView: View {
     }
 }
 
-private struct GoalCard: View {
-    @Environment(\.modelContext) private var modelContext
-    let goal: FunctionalGoal
+private struct PatternInsightCard: View {
+    let insight: InsightItem
+    let title: String
+    let explanation: String
+    let tint: Color
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top) {
-                Label(goal.title, systemImage: goal.status.symbolName)
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: insight.symbolName)
+                .font(.title3)
+                .foregroundStyle(tint)
+                .frame(width: 24, alignment: .center)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
-                Spacer()
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(explanation)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(1.5)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessCard()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct GoalCard: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let goal: FunctionalGoal
+
+    @State private var isExpanded: Bool = false
+
+    private var hasDetails: Bool {
+        !goal.preferredStrategy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || !goal.rationale.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var statusTint: Color {
+        switch goal.status {
+        case .achieved: return AccessTheme.facilitator
+        case .active: return AccessTheme.primary
+        case .paused: return Color(uiColor: .secondaryLabel)
+        }
+    }
+
+    private var statusBackground: Color {
+        switch goal.status {
+        case .achieved: return AccessTheme.facilitatorSoft
+        case .active: return AccessTheme.primarySoft
+        case .paused: return Color(uiColor: .tertiarySystemFill)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // Top row: status symbol + title + Sample badge
+            AccessibilityAdaptiveStack(spacing: 8, horizontalAlignment: .leading, verticalAlignment: .top) {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: goal.status.symbolName)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(statusTint)
+                        .frame(width: 20, alignment: .center)
+                        .padding(.top, 2)
+                        .accessibilityHidden(true)
+
+                    Text(goal.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                }
+
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 4)
+                }
+
                 if goal.isSampleData {
                     SampleDataBadge()
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: true)
+                        .layoutPriority(1)
                 }
             }
 
             if let place = goal.relatedPlace {
                 Label(place.name, systemImage: place.category.symbolName)
-                    .font(.caption)
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(AccessTheme.primary)
-            }
-
-            if !goal.preferredStrategy.isEmpty {
-                Text("Strategy: \(goal.preferredStrategy)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !goal.rationale.isEmpty {
-                Text(goal.rationale)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Menu {
-                ForEach(GoalStatus.allCases) { status in
-                    Button {
-                        goal.status = status
-                        goal.updatedAt = Date()
+            // Status picker menu + optional Expand/Collapse control
+            AccessibilityAdaptiveStack(spacing: 10, horizontalAlignment: .leading, verticalAlignment: .center) {
+                Menu {
+                    ForEach(GoalStatus.allCases) { status in
+                        Button {
+                            goal.status = status
+                            goal.updatedAt = Date()
+                            try? modelContext.save()
+                        } label: {
+                            Label(status.displayName, systemImage: status.symbolName)
+                        }
+                    }
+                    Divider()
+                    Button(role: .destructive) {
+                        modelContext.delete(goal)
                         try? modelContext.save()
                     } label: {
-                        Label(status.displayName, systemImage: status.symbolName)
+                        Label("Delete Goal", systemImage: "trash")
                     }
-                }
-                Divider()
-                Button(role: .destructive) {
-                    modelContext.delete(goal)
-                    try? modelContext.save()
                 } label: {
-                    Label("Delete Goal", systemImage: "trash")
-                }
-            } label: {
-                Label("Status: \(goal.status.displayName)", systemImage: "chevron.up.chevron.down")
-                    .font(.caption.weight(.semibold))
+                    HStack(spacing: 5) {
+                        Text(goal.status.displayName)
+                            .font(.caption.weight(.semibold))
+                            .lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption2.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(statusTint)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .background(AccessTheme.primarySoft, in: Capsule())
+                    .background(statusBackground, in: Capsule())
+                    .fixedSize(horizontal: true, vertical: true)
+                }
+                .frame(minHeight: 36)
+                .accessibilityLabel("Goal status: \(goal.status.displayName)")
+                .accessibilityHint("Opens menu to update status or delete this goal.")
+
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: 4)
+                }
+
+                if hasDetails {
+                    Button {
+                        if reduceMotion {
+                            isExpanded.toggle()
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                isExpanded.toggle()
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(isExpanded ? "Hide Details" : "Strategy & Details")
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(1)
+                            Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                                .font(.caption2.weight(.semibold))
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(AccessTheme.primary)
+                        .frame(minHeight: 36)
+                        .contentShape(Rectangle())
+                        .fixedSize(horizontal: true, vertical: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isExpanded ? "Hide strategy and details" : "Show strategy and details")
+                    .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+                }
             }
-            .frame(minHeight: 36)
+
+            if isExpanded && hasDetails {
+                Divider()
+                VStack(alignment: .leading, spacing: 6) {
+                    if !goal.preferredStrategy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Preferred Strategy")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.secondary)
+                            Text(goal.preferredStrategy)
+                                .font(.caption)
+                                .foregroundStyle(.primary)
+                                .lineSpacing(1.5)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
+                    if !goal.rationale.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Why This Matters")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.secondary)
+                            Text(goal.rationale)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineSpacing(1.5)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
         }
         .accessCard()
+    }
+}
+
+private struct GoalsScrollEdgeModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(iOS)
+        if #available(iOS 26.0, *) {
+            content.scrollEdgeEffectStyle(.soft, for: .bottom)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
     }
 }
 

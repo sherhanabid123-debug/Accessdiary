@@ -1,26 +1,49 @@
 import SwiftUI
+import UIKit
 
-/// Visual tokens and adaptive layout helpers grounded in WCAG contrast and Apple HIG.
+/// Apple-native adaptive visual tokens grounded in WCAG contrast and system materials.
 enum AccessTheme {
-    // Primary supportive teal (calm, empowering, non-clinical)
-    static let primary = Color(red: 0.05, green: 0.44, blue: 0.44)
-    static let primarySoft = Color(red: 0.05, green: 0.44, blue: 0.44).opacity(0.12)
+    // Primary Apple system accent (adaptive Light/Dark/Increase Contrast)
+    static let primary = Color(uiColor: .systemBlue)
+    static let primarySoft = Color(uiColor: .systemBlue).opacity(0.08)
 
-    // Semantic factor & dependability colors (always paired with SF Symbols + text)
-    static let barrier = Color(red: 0.75, green: 0.22, blue: 0.17)
-    static let barrierSoft = Color(red: 0.75, green: 0.22, blue: 0.17).opacity(0.11)
+    // Semantic factor & dependability colors (adaptive for Light & Dark Mode contrast)
+    static let barrier = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1.00, green: 0.42, blue: 0.38, alpha: 1)
+            : UIColor(red: 0.76, green: 0.17, blue: 0.15, alpha: 1)
+    })
+    static let barrierSoft = barrier.opacity(0.08)
 
-    static let facilitator = Color(red: 0.09, green: 0.48, blue: 0.34)
-    static let facilitatorSoft = Color(red: 0.09, green: 0.48, blue: 0.34).opacity(0.11)
+    static let facilitator = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.25, green: 0.80, blue: 0.46, alpha: 1)
+            : UIColor(red: 0.10, green: 0.49, blue: 0.27, alpha: 1)
+    })
+    static let facilitatorSoft = facilitator.opacity(0.09)
 
-    static let uncertain = Color(red: 0.72, green: 0.38, blue: 0.04)
-    static let uncertainSoft = Color(red: 0.85, green: 0.49, blue: 0.08).opacity(0.13)
+    static let uncertain = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1.00, green: 0.68, blue: 0.24, alpha: 1)
+            : UIColor(red: 0.68, green: 0.39, blue: 0.04, alpha: 1)
+    })
+    static let uncertainSoft = uncertain.opacity(0.10)
 
-    static let variable = Color(red: 0.24, green: 0.37, blue: 0.62)
-    static let variableSoft = Color(red: 0.24, green: 0.37, blue: 0.62).opacity(0.12)
+    static let variable = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.55, green: 0.67, blue: 0.92, alpha: 1)
+            : UIColor(red: 0.27, green: 0.36, blue: 0.56, alpha: 1)
+    })
+    static let variableSoft = variable.opacity(0.09)
 
-    static let sampleAccent = Color(red: 0.38, green: 0.31, blue: 0.65)
-    static let sampleSoft = Color(red: 0.38, green: 0.31, blue: 0.65).opacity(0.12)
+    // Neutral Apple-native styling for sample indicators
+    static let sampleAccent = Color(uiColor: .secondaryLabel)
+    static let sampleSoft = Color(uiColor: .tertiarySystemFill)
+    static let sampleBannerBackground = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.14, green: 0.14, blue: 0.16, alpha: 1)
+            : UIColor(red: 0.91, green: 0.92, blue: 0.94, alpha: 1)
+    })
 
     static let cardCornerRadius: CGFloat = 18
     static let minTouchTarget: CGFloat = 48
@@ -28,7 +51,7 @@ enum AccessTheme {
 
 struct AccessCardModifier: ViewModifier {
     var backgroundColor: Color = Color(.secondarySystemGroupedBackground)
-    var borderColor: Color = Color(.separator).opacity(0.35)
+    var borderColor: Color = Color(.separator).opacity(0.20)
 
     func body(content: Content) -> some View {
         content
@@ -45,7 +68,7 @@ struct AccessCardModifier: ViewModifier {
 extension View {
     func accessCard(
         background: Color = Color(.secondarySystemGroupedBackground),
-        border: Color = Color(.separator).opacity(0.35)
+        border: Color = Color(.separator).opacity(0.20)
     ) -> some View {
         modifier(AccessCardModifier(backgroundColor: background, borderColor: border))
     }

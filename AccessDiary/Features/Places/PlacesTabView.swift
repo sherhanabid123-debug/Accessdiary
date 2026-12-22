@@ -4,6 +4,7 @@ import SwiftUI
 
 struct PlacesTabView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \Place.updatedAt, order: .reverse) private var places: [Place]
 
     @State private var searchText: String = ""
@@ -20,30 +21,63 @@ struct PlacesTabView: View {
         }
     }
 
+    private var activeCategories: [PlaceCategory] {
+        PlaceCategory.allCases.filter { category in
+            places.contains(where: { $0.category == category })
+        }
+    }
+
     var body: some View {
         NavigationStack {
             List {
                 if places.isEmpty {
-                    ContentUnavailableView(
-                        "No Saved Places Yet",
-                        systemImage: "mappin.slash",
-                        description: Text("Add places you visit regularly to build personal Before You Go guides.")
-                    )
+                    ContentUnavailableView {
+                        Label("No Saved Places Yet", systemImage: "mappin.slash")
+                    } description: {
+                        Text("Add places you visit regularly to build personal Before You Go guides.")
+                    } actions: {
+                        Button("Add Place") {
+                            showingAddPlace = true
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.capsule)
+                    }
                     .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
                 } else {
                     categoryFilterStrip
-                        .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                        .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 8, trailing: 0))
                         .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
 
-                    ForEach(filteredPlaces) { place in
-                        NavigationLink {
-                            PlaceDetailView(place: place)
-                        } label: {
-                            PlaceListRow(place: place)
+                    if filteredPlaces.isEmpty {
+                        ContentUnavailableView {
+                            Label("No Matching Places", systemImage: "line.3.horizontal.decrease.circle")
+                        } description: {
+                            Text("No saved places match the current filter. Select All to view all saved places.")
+                        } actions: {
+                            if selectedCategory != nil {
+                                Button("Show All Places") {
+                                    selectCategory(nil)
+                                }
+                                .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                            }
+                        }
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                    } else {
+                        ForEach(filteredPlaces) { place in
+                            NavigationLink {
+                                PlaceDetailView(place: place)
+                            } label: {
+                                PlaceListRow(place: place)
+                            }
                         }
                     }
                 }
             }
+            .safeAreaPadding(.bottom, 8)
             .navigationTitle("Places")
             .searchable(text: $searchText, prompt: "Search saved places")
             .toolbar {
@@ -65,25 +99,26 @@ struct PlacesTabView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 filterButton(title: "All", category: nil)
-                ForEach(PlaceCategory.allCases) { category in
-                    if places.contains(where: { $0.category == category }) {
-                        filterButton(title: category.displayName, category: category)
-                    }
+                ForEach(activeCategories) { category in
+                    filterButton(title: category.displayName, category: category)
                 }
             }
             .padding(.vertical, 4)
+            .padding(.trailing, 4)
         }
     }
 
     private func filterButton(title: String, category: PlaceCategory?) -> some View {
         let isSelected = selectedCategory == category
         return Button {
-            selectedCategory = category
+            selectCategory(category)
         } label: {
             Text(title)
                 .font(.caption.weight(.semibold))
-                .padding(.horizontal, 12)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 8)
+                .frame(minHeight: 36)
                 .foregroundStyle(isSelected ? .white : .primary)
                 .background(
                     isSelected ? AccessTheme.primary : Color(.secondarySystemGroupedBackground),
@@ -91,50 +126,122 @@ struct PlacesTabView: View {
                 )
         }
         .buttonStyle(.plain)
-        .frame(minHeight: 36)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityHint("Filters places by \(title).")
+    }
+
+    private func selectCategory(_ category: PlaceCategory?) {
+        if reduceMotion {
+            selectedCategory = category
+        } else {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                selectedCategory = category
+            }
+        }
     }
 }
 
 private struct PlaceListRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let place: Place
 
     private var brief: PreparationBrief {
         PreparationEngine.makeBrief(for: place)
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label(place.name, systemImage: place.category.symbolName)
-                    .font(.headline)
-                Spacer()
-                if place.isSampleData {
-                    SampleDataBadge()
-                }
-            }
+    private var visitCountLabel: String {
+        let count = place.visits.count
+        return count == 1 ? "1 visit" : "\(count) visits"
+    }
 
-            HStack(spacing: 10) {
-                Text("\(place.visits.count) visit(s)")
+    private var visitMetadataText: String {
+        if let last = brief.lastVisitedAt {
+            return "\(visitCountLabel) • Last: \(last.formatted(date: .abbreviated, time: .omitted))"
+        }
+        return visitCountLabel
+    }
+
+    private var hasUncertainSupport: Bool {
+        !brief.uncertainSupportWarnings.isEmpty
+    }
+
+    private var accessibilitySummary: String {
+        var parts: [String] = [place.name]
+        if place.isSampleData {
+            parts.append("Sample data")
+        }
+        parts.append(visitCountLabel)
+        if let last = brief.lastVisitedAt {
+            parts.append("Last visited \(last.formatted(date: .abbreviated, time: .omitted))")
+        }
+        if hasUncertainSupport {
+            parts.append("Previous assistance may be unavailable")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: place.category.symbolName)
+                .font(.headline)
+                .foregroundStyle(AccessTheme.primary)
+                .frame(width: 24, alignment: .center)
+                .padding(.top, 2)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 5) {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 6) {
+                        placeTitleText
+                        if place.isSampleData {
+                            SampleDataBadge()
+                        }
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 8) {
+                        placeTitleText
+                        Spacer(minLength: 4)
+                        if place.isSampleData {
+                            SampleDataBadge()
+                                .layoutPriority(1)
+                        }
+                    }
+                }
+
+                Text(visitMetadataText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
-                if let last = brief.lastVisitedAt {
-                    Text("Last: \(last.formatted(date: .abbreviated, time: .omitted))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+                if hasUncertainSupport {
+                    HStack(alignment: .top, spacing: 6) {
+                        Image(systemName: "exclamationmark.bubble.fill")
+                            .font(.caption)
+                            .foregroundStyle(AccessTheme.uncertain)
+                            .padding(.top, 1)
+                            .accessibilityHidden(true)
 
-            if !brief.uncertainSupportWarnings.isEmpty {
-                Label(
-                    "\(brief.uncertainSupportWarnings.count) uncertain support note(s) to check before going",
-                    systemImage: "exclamationmark.bubble.fill"
-                )
-                .font(.caption.weight(.medium))
-                .foregroundStyle(AccessTheme.uncertain)
+                        Text("Previous assistance may be unavailable.")
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(AccessTheme.uncertain)
+                    }
+                    .padding(.top, 1)
+                }
             }
         }
         .padding(.vertical, 4)
+        .alignmentGuide(.listRowSeparatorLeading) { dimensions in
+            dimensions[.leading]
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilitySummary)
+    }
+
+    private var placeTitleText: some View {
+        Text(place.name)
+            .font(.headline)
+            .foregroundStyle(.primary)
+            .multilineTextAlignment(.leading)
     }
 }
 
