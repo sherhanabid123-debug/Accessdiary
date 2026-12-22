@@ -397,6 +397,7 @@ private struct GoalCard: View {
     let goal: FunctionalGoal
 
     @State private var isExpanded: Bool = false
+    @State private var saveErrorMessage: String?
 
     private var hasDetails: Bool {
         !goal.preferredStrategy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -461,9 +462,17 @@ private struct GoalCard: View {
                 Menu {
                     ForEach(GoalStatus.allCases) { status in
                         Button {
+                            let previousStatus = goal.status
+                            let previousUpdatedAt = goal.updatedAt
                             goal.status = status
                             goal.updatedAt = Date()
-                            try? modelContext.save()
+                            do {
+                                try modelContext.save()
+                            } catch {
+                                goal.status = previousStatus
+                                goal.updatedAt = previousUpdatedAt
+                                saveErrorMessage = error.localizedDescription
+                            }
                         } label: {
                             Label(status.displayName, systemImage: status.symbolName)
                         }
@@ -471,7 +480,12 @@ private struct GoalCard: View {
                     Divider()
                     Button(role: .destructive) {
                         modelContext.delete(goal)
-                        try? modelContext.save()
+                        do {
+                            try modelContext.save()
+                        } catch {
+                            modelContext.rollback()
+                            saveErrorMessage = error.localizedDescription
+                        }
                     } label: {
                         Label("Delete Goal", systemImage: "trash")
                     }
@@ -559,6 +573,14 @@ private struct GoalCard: View {
             }
         }
         .accessCard()
+        .alert("Could Not Update Goal", isPresented: .init(
+            get: { saveErrorMessage != nil },
+            set: { if !$0 { saveErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(saveErrorMessage ?? "")
+        }
     }
 }
 
@@ -586,6 +608,7 @@ private struct AddGoalSheet: View {
     @State private var rationale: String = ""
     @State private var preferredStrategy: String = ""
     @State private var selectedPlaceID: UUID?
+    @State private var saveErrorMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -628,11 +651,24 @@ private struct AddGoalSheet: View {
                             isSampleData: false
                         )
                         modelContext.insert(goal)
-                        try? modelContext.save()
-                        dismiss()
+                        do {
+                            try modelContext.save()
+                            dismiss()
+                        } catch {
+                            modelContext.delete(goal)
+                            saveErrorMessage = error.localizedDescription
+                        }
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+            }
+            .alert("Could Not Save Goal", isPresented: .init(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(saveErrorMessage ?? "")
             }
         }
     }

@@ -252,6 +252,7 @@ private struct AddPlaceSheet: View {
     @State private var name: String = ""
     @State private var category: PlaceCategory = .other
     @State private var notes: String = ""
+    @State private var saveErrorMessage: String?
 
     var body: some View {
         NavigationStack {
@@ -284,11 +285,24 @@ private struct AddPlaceSheet: View {
                             isSampleData: false
                         )
                         modelContext.insert(place)
-                        try? modelContext.save()
-                        dismiss()
+                        do {
+                            try modelContext.save()
+                            dismiss()
+                        } catch {
+                            modelContext.delete(place)
+                            saveErrorMessage = error.localizedDescription
+                        }
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+            }
+            .alert("Could Not Save Place", isPresented: .init(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(saveErrorMessage ?? "")
             }
         }
     }
