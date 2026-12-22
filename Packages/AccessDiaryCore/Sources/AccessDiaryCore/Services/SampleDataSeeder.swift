@@ -44,8 +44,7 @@ public enum SampleDataSeeder {
             FetchDescriptor<Place>(predicate: #Predicate { $0.isSampleData == true })
         )
         for place in samplePlaces {
-            let hasPersonalVisits = place.visits.contains(where: { !$0.isSampleData })
-            if hasPersonalVisits {
+            if place.visits.contains(where: { !$0.isSampleData }) {
                 place.isSampleData = false
             } else {
                 context.delete(place)

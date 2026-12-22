@@ -43,7 +43,7 @@ struct PersistenceAndSampleDataTests {
         #expect(remainingGoals.isEmpty)
     }
 
-    @Test("Clearing sample data preserves personal visits logged at a sample place")
+    @Test("Clearing sample data preserves personal visits, encounters, and factors at a sample place")
     @MainActor
     func clearSampleDataPreservesPersonalVisitAtSampleClinic() throws {
         let container = try AccessDiarySchema.makeContainer(inMemory: true)
