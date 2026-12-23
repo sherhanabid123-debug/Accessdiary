@@ -5,10 +5,10 @@ import SwiftUI
 
 @MainActor
 enum StartupSignposts {
-    static let logger = Logger(subsystem: "com.accessdiary.app", category: "Startup")
-    static let signposter = OSSignposter(subsystem: "com.accessdiary.app", category: .pointsOfInterest)
+    nonisolated static let logger = Logger(subsystem: "com.accessdiary.app", category: "Startup")
+    nonisolated static let signposter = OSSignposter(subsystem: "com.accessdiary.app", category: .pointsOfInterest)
 
-    private static let clock = ContinuousClock()
+    nonisolated private static let clock = ContinuousClock()
     private static var appInitInstant: ContinuousClock.Instant?
     private static var mainTabWaitState: OSSignpostIntervalState?
     private static var didMarkFirstFrame = false
@@ -29,11 +29,11 @@ enum StartupSignposts {
         }
     }
 
-    static func beginContainerCreation() -> OSSignpostIntervalState {
+    nonisolated static func beginContainerCreation() -> OSSignpostIntervalState {
         signposter.beginInterval("ContainerCreation")
     }
 
-    static func endContainerCreation(_ state: OSSignpostIntervalState, start: ContinuousClock.Instant) {
+    nonisolated static func endContainerCreation(_ state: OSSignpostIntervalState, start: ContinuousClock.Instant) {
         signposter.endInterval("ContainerCreation", state)
         let elapsed = start.duration(to: clock.now)
         logger.notice("ContainerCreation took \(elapsed.formatted(.units(allowed: [.milliseconds], width: .abbreviated)))")
@@ -80,8 +80,18 @@ struct AccessDiaryApp: App {
         case failed(String)
     }
 
+    /// Started in `init` so the database opens while iOS is still preparing the first frame.
+    private let containerTask: Task<ModelContainer, any Error>
+
     init() {
         StartupSignposts.markAppInit()
+        containerTask = Task.detached(priority: .userInitiated) {
+            let start = ContinuousClock().now
+            let interval = StartupSignposts.beginContainerCreation()
+            let container = try AccessDiarySchema.makeContainer(inMemory: false)
+            StartupSignposts.endContainerCreation(interval, start: start)
+            return container
+        }
     }
 
     var body: some Scene {
@@ -117,16 +127,9 @@ struct AccessDiaryApp: App {
         didStartLoadingStorage = true
 
         do {
-            let clock = ContinuousClock()
+            let container = try await containerTask.value
 
-            let containerStart = clock.now
-            let containerInterval = StartupSignposts.beginContainerCreation()
-            let container = try await Task.detached(priority: .userInitiated) {
-                try AccessDiarySchema.makeContainer(inMemory: false)
-            }.value
-            StartupSignposts.endContainerCreation(containerInterval, start: containerStart)
-
-            let seedStart = clock.now
+            let seedStart = ContinuousClock().now
             let seedInterval = StartupSignposts.beginSampleSeeding()
             try SampleDataSeeder.seedIfEmpty(context: container.mainContext)
             StartupSignposts.endSampleSeeding(seedInterval, start: seedStart)
@@ -139,21 +142,26 @@ struct AccessDiaryApp: App {
     }
 }
 
+/// Matches the launch screen in Info.plist, so the change from iOS's screen to the app's isn't visible.
 private struct LaunchLoadingView: View {
+    @State private var showsProgress = false
+
     var body: some View {
-        VStack(spacing: 12) {
-            Text("AccessDiary")
-                .font(.title2.bold())
-                .foregroundStyle(.primary)
-            Text("Every Experience Matters")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            ProgressView()
-                .padding(.top, 6)
+        ZStack {
+            Color("LaunchBackground")
+            Image("LaunchTitle")
+            if showsProgress {
+                ProgressView()
+                    .offset(y: 56)
+            }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
-        .accessibilityElement(children: .combine)
+        .ignoresSafeArea()
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Opening AccessDiary")
+        .task {
+            // Only a slow start needs a spinner; on a normal one it would just flash.
+            try? await Task.sleep(for: .seconds(1))
+            showsProgress = !Task.isCancelled
+        }
     }
 }
