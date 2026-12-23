@@ -4,6 +4,12 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Temporary app icon
+
+- Added the owner's logo as the app icon while the app is being developed. It was only resized, to 1024 x 1024. To replace it, swap `AppIcon.png` in `AppIcon.appiconset`.
+
+**Checked:** 27 tests, and the icon on the simulator's Home Screen in light mode. **Not checked:** dark and tinted Home Screens, or a real iPhone.
+
 ### Interface polish
 
 - One shared set of spacing, corner, type, colour and motion rules now covers every screen. They are listed in [AGENTS.md](AGENTS.md).

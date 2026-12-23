@@ -124,7 +124,7 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | 3b. Journey Replay as a path, stop by stop | Next |
 | 3c. Compare Visits side by side, stop by stop | Not started |
 | 4. Shorter Quick Moment, camera, delete a place | Not started |
-| 5. Guided three-minute story, app icon | Not started |
+| 5. Guided three-minute story, app icon | Not started. A temporary icon supplied by the owner is in place; the final one is still to be decided. |
 | 6. VoiceOver, offline and real-iPhone testing, tester feedback | Not started |
 
 **Known issues:** tall photos stretch in the PDF; new stages left blank are dropped on save without a message; Erase All leaves old PDFs in temporary storage; photos come only from the library.
