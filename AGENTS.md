@@ -75,6 +75,20 @@ Keep these guarantees:
 
 **Open question for the owner:** uncertain help currently outweighs any number of barriers. They may decide it should depend on how hard the barriers are, which the app doesn't record yet. Don't change this without asking.
 
+## Interface rules
+
+These keep every screen looking and moving the same way. The values live in `AccessTheme.swift`.
+
+| Part | Rule |
+| --- | --- |
+| Spacing | Use `Space` (2, 4, 8, 12, 16, 24), not raw numbers. 16 inside cards and at screen edges, 12 between cards, 24 between sections. |
+| Corners | `cardCornerRadius` for cards, `innerCornerRadius` for boxes inside them, capsules for buttons and badges |
+| Type | SF Pro text styles only. Sections `.title3.bold()`, card titles `.headline`, reading text `.subheadline`, details `.footnote`. `.caption` is for badges only. |
+| Supporting text | `AccessTheme.secondaryText`, not `.secondary`, which is too pale at small sizes |
+| Motion | `AccessTheme.motion`, skipped when Reduce Motion is on. Tappable cards use `CardButtonStyle`. |
+| Long titles | Add `.fixedSize(horizontal: false, vertical: true)` where a title sits beside a badge, or it can be cut off |
+| Icons beside text | `minWidth`, never a fixed `width`, so they don't overlap large text |
+
 ## Behaviour that is easy to break
 
 - **Launch:** `Info.plist` sets the launch screen, and `LaunchLoadingView` copies it exactly. Change both together. Keep `INFOPLIST_FILE` in `project.yml`.
@@ -106,6 +120,7 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | 1. Trustworthy exports, editable visits | Done |
 | 2. Route logic | Done |
 | 3a. Route-first Before You Go | Done, awaiting the owner's review |
+| Interface polish: type, spacing, colour, motion | Done, awaiting the owner's review |
 | 3b. Journey Replay as a path, stop by stop | Next |
 | 3c. Compare Visits side by side, stop by stop | Not started |
 | 4. Shorter Quick Moment, camera, delete a place | Not started |

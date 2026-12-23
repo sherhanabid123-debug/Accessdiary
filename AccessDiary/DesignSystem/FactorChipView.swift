@@ -17,22 +17,22 @@ struct FactorChipView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .top, spacing: Space.s) {
                 Image(systemName: kind.symbolName)
                     .foregroundStyle(tint)
                     .font(.subheadline.weight(.semibold))
                     .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(label)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text("\(kind.displayName) • \(domain.displayName)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                 }
 
                 Spacer(minLength: 4)
@@ -41,8 +41,8 @@ struct FactorChipView: View {
                     Button(action: onRemove) {
                         Image(systemName: "xmark.circle.fill")
                             .font(.body)
-                            .foregroundStyle(.secondary)
-                            .frame(minWidth: 36, minHeight: 36)
+                            .foregroundStyle(AccessTheme.secondaryText)
+                            .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Remove \(label)")
@@ -53,11 +53,11 @@ struct FactorChipView: View {
                 DependabilityBadge(dependability: dependability, compact: false)
             }
         }
-        .padding(12)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(background, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(background, in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous)
                 .strokeBorder(tint.opacity(0.18), lineWidth: 1)
         )
         .accessibilityElement(children: onRemove == nil ? .combine : .contain)

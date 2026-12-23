@@ -45,10 +45,12 @@ struct PlacesTabView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 } else {
-                    categoryFilterStrip
-                        .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 8, trailing: 0))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                    Section {
+                        categoryFilterStrip
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
 
                     if filteredPlaces.isEmpty {
                         ContentUnavailableView {
@@ -77,7 +79,8 @@ struct PlacesTabView: View {
                     }
                 }
             }
-            .safeAreaPadding(.bottom, 8)
+            .listSectionSpacing(Space.m)
+            .safeAreaPadding(.bottom, Space.s)
             .navigationTitle("Places")
             .searchable(text: $searchText, prompt: "Search saved places")
             .toolbar {
@@ -97,14 +100,21 @@ struct PlacesTabView: View {
 
     private var categoryFilterStrip: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 filterButton(title: "All", category: nil)
                 ForEach(activeCategories) { category in
                     filterButton(title: category.displayName, category: category)
                 }
             }
-            .padding(.vertical, 4)
-            .padding(.trailing, 4)
+        }
+        .contentMargins(.trailing, Space.l, for: .scrollContent)
+        // Lists clip their rows, so fade the edge instead of cutting a filter off sharply.
+        .mask {
+            HStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Space.l)
+            }
         }
     }
 
@@ -114,11 +124,11 @@ struct PlacesTabView: View {
             selectCategory(category)
         } label: {
             Text(title)
-                .font(.caption.weight(.semibold))
+                .font(.subheadline.weight(.medium))
                 .multilineTextAlignment(.center)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .frame(minHeight: 36)
+                .padding(.horizontal, Space.l)
+                .padding(.vertical, Space.s)
+                .frame(minHeight: 44)
                 .foregroundStyle(isSelected ? .white : .primary)
                 .background(
                     isSelected ? AccessTheme.primary : Color(.secondarySystemGroupedBackground),
@@ -135,7 +145,7 @@ struct PlacesTabView: View {
         if reduceMotion {
             selectedCategory = category
         } else {
-            withAnimation(.easeInOut(duration: 0.18)) {
+            withAnimation(AccessTheme.motion) {
                 selectedCategory = category
             }
         }
@@ -182,24 +192,24 @@ private struct PlaceListRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: Space.m) {
             Image(systemName: place.category.symbolName)
                 .font(.headline)
                 .foregroundStyle(AccessTheme.primary)
-                .frame(width: 24, alignment: .center)
+                .frame(minWidth: 24, alignment: .center)
                 .padding(.top, 2)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 if dynamicTypeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: Space.s) {
                         placeTitleText
                         if place.isSampleData {
                             SampleDataBadge()
                         }
                     }
                 } else {
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: Space.s) {
                         placeTitleText
                         Spacer(minLength: 4)
                         if place.isSampleData {
@@ -210,19 +220,19 @@ private struct PlaceListRow: View {
                 }
 
                 Text(visitMetadataText)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
 
                 if hasUncertainSupport {
-                    HStack(alignment: .top, spacing: 6) {
+                    HStack(alignment: .top, spacing: Space.s) {
                         Image(systemName: "exclamationmark.bubble.fill")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(AccessTheme.uncertain)
                             .padding(.top, 1)
                             .accessibilityHidden(true)
 
                         Text("Previous assistance may be unavailable.")
-                            .font(.caption.weight(.medium))
+                            .font(.footnote.weight(.medium))
                             .foregroundStyle(AccessTheme.uncertain)
                     }
                     .padding(.top, 1)
@@ -242,6 +252,7 @@ private struct PlaceListRow: View {
             .font(.headline)
             .foregroundStyle(.primary)
             .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

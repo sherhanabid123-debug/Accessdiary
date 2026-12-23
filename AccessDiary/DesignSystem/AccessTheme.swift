@@ -1,6 +1,22 @@
 import SwiftUI
 import UIKit
 
+/// The only gaps used between and inside elements.
+enum Space {
+    /// A title and its own subtitle
+    static let xxs: CGFloat = 2
+    /// Closely related lines
+    static let xs: CGFloat = 4
+    /// An icon and its text, or small controls in a row
+    static let s: CGFloat = 8
+    /// Groups inside a card, or cards in a list
+    static let m: CGFloat = 12
+    /// Card padding and screen margins
+    static let l: CGFloat = 16
+    /// Separate sections of a screen
+    static let xl: CGFloat = 24
+}
+
 /// Apple-native adaptive visual tokens grounded in WCAG contrast and system materials.
 enum AccessTheme {
     // Primary Apple system accent (adaptive Light/Dark/Increase Contrast)
@@ -36,8 +52,15 @@ enum AccessTheme {
     })
     static let variableSoft = variable.opacity(0.09)
 
+    /// Supporting text. Darker than the system secondary label so small text stays readable.
+    static let secondaryText = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.70, green: 0.70, blue: 0.73, alpha: 1)
+            : UIColor(red: 0.36, green: 0.36, blue: 0.39, alpha: 1)
+    })
+
     // Neutral Apple-native styling for sample indicators
-    static let sampleAccent = Color(uiColor: .secondaryLabel)
+    static let sampleAccent = secondaryText
     static let sampleSoft = Color(uiColor: .tertiarySystemFill)
     static let sampleBannerBackground = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
@@ -45,8 +68,26 @@ enum AccessTheme {
             : UIColor(red: 0.91, green: 0.92, blue: 0.94, alpha: 1)
     })
 
-    static let cardCornerRadius: CGFloat = 18
+    static let cardCornerRadius: CGFloat = 24
+    static let innerCornerRadius: CGFloat = 12
     static let minTouchTarget: CGFloat = 48
+}
+
+extension AccessTheme {
+    /// The one animation used for state changes. Call sites skip it when Reduce Motion is on.
+    static let motion = Animation.snappy(duration: 0.3)
+}
+
+/// Gives tappable cards a small press response, so a touch is acknowledged before the next screen opens.
+struct CardButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .animation(reduceMotion ? nil : AccessTheme.motion, value: configuration.isPressed)
+    }
 }
 
 struct AccessCardModifier: ViewModifier {
@@ -55,7 +96,7 @@ struct AccessCardModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .padding(16)
+            .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(backgroundColor, in: RoundedRectangle(cornerRadius: AccessTheme.cardCornerRadius, style: .continuous))
             .overlay(
@@ -71,6 +112,16 @@ extension View {
         border: Color = Color(.separator).opacity(0.20)
     ) -> some View {
         modifier(AccessCardModifier(backgroundColor: background, borderColor: border))
+    }
+}
+
+/// Keeps an icon next to its title inside forms and lists, which otherwise add a wide gap and recolour the icon.
+struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Space.s) {
+            configuration.icon
+            configuration.title
+        }
     }
 }
 

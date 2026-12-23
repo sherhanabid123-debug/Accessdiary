@@ -29,7 +29,7 @@ struct GoalsPatternsTabView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: Space.xl) {
                     goalsSection
                     patternsOverviewSection
 
@@ -37,9 +37,9 @@ struct GoalsPatternsTabView: View {
                         detailedPatternsSection
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+                .padding(.horizontal, Space.l)
+                .padding(.top, Space.m)
+                .padding(.bottom, Space.s)
             }
             .safeAreaPadding(.bottom, 16)
             .modifier(GoalsScrollEdgeModifier())
@@ -63,22 +63,14 @@ struct GoalsPatternsTabView: View {
     // MARK: - Section 1: My Goals
 
     private var goalsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("My Goals")
-                    .font(.title3.bold())
-                Spacer()
-                Button("New Goal") {
-                    showingAddGoal = true
-                }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 36)
-                .contentShape(Rectangle())
-            }
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text("My Goals")
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
 
             Text("What you're working toward in everyday life—whether independent, adapted, or supported.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
                 .lineSpacing(1.5)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -90,7 +82,7 @@ struct GoalsPatternsTabView: View {
                 )
                 .accessCard()
             } else {
-                VStack(spacing: 12) {
+                VStack(spacing: Space.m) {
                     ForEach(goals) { goal in
                         GoalCard(goal: goal)
                     }
@@ -102,13 +94,14 @@ struct GoalsPatternsTabView: View {
     // MARK: - Section 2: My Patterns
 
     private var patternsOverviewSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("My Patterns")
                 .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
 
             Text("Understand recurring barriers, helpful strategies, and support recorded across your experiences.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
                 .lineSpacing(1.5)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -117,15 +110,15 @@ struct GoalsPatternsTabView: View {
             if report.insights.isEmpty && report.topBarriers.isEmpty && report.topFacilitators.isEmpty {
                 Text("Record a few visits to see which environmental features help or hinder most often.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .accessCard()
             } else if report.insights.isEmpty {
                 Text("No recurring highlights yet. Expand Detailed Patterns below to review individual recorded factors and support dependability.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .accessCard()
             } else {
-                VStack(spacing: 12) {
+                VStack(spacing: Space.m) {
                     ForEach(report.insights) { insight in
                         PatternInsightCard(
                             insight: insight,
@@ -140,30 +133,30 @@ struct GoalsPatternsTabView: View {
     }
 
     private var patternSummaryMetadata: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text(formattedPatternSummary(report: report))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
                 .lineSpacing(1.5)
                 .fixedSize(horizontal: false, vertical: true)
 
             if hasSampleVisits {
-                HStack(spacing: 6) {
+                HStack(spacing: Space.s) {
                     Image(systemName: "sparkles")
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(AccessTheme.sampleAccent)
                         .accessibilityHidden(true)
 
                     Text("Includes sample experiences for demonstration.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(
                     AccessTheme.sampleSoft,
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous)
                 )
                 .accessibilityElement(children: .combine)
             }
@@ -173,7 +166,7 @@ struct GoalsPatternsTabView: View {
     // MARK: - Section 3: Detailed Patterns
 
     private var detailedPatternsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             DisclosureGroup(
                 isExpanded: Binding(
                     get: { showDetailedPatterns },
@@ -181,29 +174,29 @@ struct GoalsPatternsTabView: View {
                         if reduceMotion {
                             showDetailedPatterns = newValue
                         } else {
-                            withAnimation(.easeInOut(duration: 0.2)) {
+                            withAnimation(AccessTheme.motion) {
                                 showDetailedPatterns = newValue
                             }
                         }
                     }
                 )
             ) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     if !report.topFacilitators.isEmpty || !report.topBarriers.isEmpty {
                         frequencyChartCard
                     }
 
                     dependabilitySummaryCard
                 }
-                .padding(.top, 12)
+                .padding(.top, Space.m)
             } label: {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Text("Detailed Patterns")
                         .font(.headline)
                         .foregroundStyle(.primary)
                     Text("Environmental factor frequencies and support dependability")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, 2)
@@ -221,7 +214,7 @@ struct GoalsPatternsTabView: View {
         let allEqual = Set(counts).count == 1
         let xScaleUpper = maxCount == 1 ? 2 : maxCount
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: Space.m) {
             Text("Most Recorded Environmental Factors")
                 .font(.subheadline.weight(.semibold))
 
@@ -229,8 +222,8 @@ struct GoalsPatternsTabView: View {
                 Text(maxCount == 1
                      ? "Each factor was recorded once."
                      : "Each factor was recorded \(maxCount) times.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
             }
 
             Chart(combined) { item in
@@ -242,8 +235,8 @@ struct GoalsPatternsTabView: View {
                 .cornerRadius(4)
                 .annotation(position: .trailing) {
                     Text("\(item.count)")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AccessTheme.secondaryText)
                 }
             }
             .chartXScale(domain: 0...xScaleUpper)
@@ -263,28 +256,28 @@ struct GoalsPatternsTabView: View {
             .frame(height: CGFloat(max(combined.count, 1) * 44))
             .accessibilityLabel("Chart of most frequently recorded environmental barriers and facilitators")
 
-            HStack(spacing: 16) {
+            HStack(spacing: Space.l) {
                 Label("Facilitator", systemImage: "circle.fill")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(AccessTheme.facilitator)
                 Label("Barrier", systemImage: "circle.fill")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(AccessTheme.barrier)
             }
             .padding(.top, 2)
         }
-        .padding(14)
+        .padding(Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
     }
 
     private var dependabilitySummaryCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Facilitator Dependability Across Visits")
                 .font(.subheadline.weight(.semibold))
 
             ForEach(report.dependabilityBreakdown) { item in
-                AccessibilityAdaptiveStack(spacing: 8, horizontalAlignment: .leading, verticalAlignment: .center) {
+                AccessibilityAdaptiveStack(spacing: Space.s, horizontalAlignment: .leading, verticalAlignment: .center) {
                     DependabilityBadge(dependability: item.dependability, compact: false)
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: true)
@@ -292,22 +285,22 @@ struct GoalsPatternsTabView: View {
                     Spacer(minLength: 4)
 
                     Text("\(item.count) recorded")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AccessTheme.secondaryText)
                 }
                 .accessibilityElement(children: .combine)
             }
 
             Text("Counts reflect past facilitators recorded across visits and do not guarantee future availability.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.caption)
+                .foregroundStyle(AccessTheme.secondaryText)
                 .lineSpacing(1.5)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
         }
-        .padding(14)
+        .padding(Space.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
     }
 
     // MARK: - Presentation Formatting Helpers
@@ -363,23 +356,23 @@ private struct PatternInsightCard: View {
     let tint: Color
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: Space.m) {
             Image(systemName: insight.symbolName)
                 .font(.title3)
                 .foregroundStyle(tint)
-                .frame(width: 24, alignment: .center)
+                .frame(minWidth: 24, alignment: .center)
                 .padding(.top, 1)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(explanation)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .lineSpacing(1.5)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -421,14 +414,14 @@ private struct GoalCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             // Top row: status symbol + title + Sample badge
-            AccessibilityAdaptiveStack(spacing: 8, horizontalAlignment: .leading, verticalAlignment: .top) {
-                HStack(alignment: .top, spacing: 8) {
+            AccessibilityAdaptiveStack(spacing: Space.s, horizontalAlignment: .leading, verticalAlignment: .top) {
+                HStack(alignment: .top, spacing: Space.s) {
                     Image(systemName: goal.status.symbolName)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(statusTint)
-                        .frame(width: 20, alignment: .center)
+                        .frame(minWidth: 20, alignment: .center)
                         .padding(.top, 2)
                         .accessibilityHidden(true)
 
@@ -436,6 +429,7 @@ private struct GoalCard: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if !dynamicTypeSize.isAccessibilitySize {
@@ -452,13 +446,13 @@ private struct GoalCard: View {
 
             if let place = goal.relatedPlace {
                 Label(place.name, systemImage: place.category.symbolName)
-                    .font(.caption.weight(.medium))
+                    .font(.footnote.weight(.medium))
                     .foregroundStyle(AccessTheme.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             // Status picker menu + optional Expand/Collapse control
-            AccessibilityAdaptiveStack(spacing: 10, horizontalAlignment: .leading, verticalAlignment: .center) {
+            AccessibilityAdaptiveStack(spacing: Space.m, horizontalAlignment: .leading, verticalAlignment: .center) {
                 Menu {
                     ForEach(GoalStatus.allCases) { status in
                         Button {
@@ -490,12 +484,12 @@ private struct GoalCard: View {
                         Label("Delete Goal", systemImage: "trash")
                     }
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: Space.xs) {
                         Text(goal.status.displayName)
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                             .lineLimit(1)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2.weight(.semibold))
+                            .font(.caption.weight(.semibold))
                             .accessibilityHidden(true)
                     }
                     .foregroundStyle(statusTint)
@@ -504,7 +498,7 @@ private struct GoalCard: View {
                     .background(statusBackground, in: Capsule())
                     .fixedSize(horizontal: true, vertical: true)
                 }
-                .frame(minHeight: 36)
+                .frame(minHeight: 44)
                 .accessibilityLabel("Goal status: \(goal.status.displayName)")
                 .accessibilityHint("Opens menu to update status or delete this goal.")
 
@@ -517,21 +511,21 @@ private struct GoalCard: View {
                         if reduceMotion {
                             isExpanded.toggle()
                         } else {
-                            withAnimation(.easeInOut(duration: 0.2)) {
+                            withAnimation(AccessTheme.motion) {
                                 isExpanded.toggle()
                             }
                         }
                     } label: {
-                        HStack(spacing: 4) {
+                        HStack(spacing: Space.xs) {
                             Text(isExpanded ? "Hide Details" : "Strategy & Details")
-                                .font(.caption.weight(.semibold))
+                                .font(.footnote.weight(.semibold))
                                 .lineLimit(1)
                             Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
-                                .font(.caption2.weight(.semibold))
+                                .font(.caption.weight(.semibold))
                                 .accessibilityHidden(true)
                         }
                         .foregroundStyle(AccessTheme.primary)
-                        .frame(minHeight: 36)
+                        .frame(minHeight: 44)
                         .contentShape(Rectangle())
                         .fixedSize(horizontal: true, vertical: true)
                     }
@@ -543,14 +537,14 @@ private struct GoalCard: View {
 
             if isExpanded && hasDetails {
                 Divider()
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     if !goal.preferredStrategy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.xxs) {
                             Text("Preferred Strategy")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.secondary)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(AccessTheme.secondaryText)
                             Text(goal.preferredStrategy)
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(.primary)
                                 .lineSpacing(1.5)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -558,13 +552,13 @@ private struct GoalCard: View {
                     }
 
                     if !goal.rationale.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.xxs) {
                             Text("Why This Matters")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.secondary)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(AccessTheme.secondaryText)
                             Text(goal.rationale)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.footnote)
+                                .foregroundStyle(AccessTheme.secondaryText)
                                 .lineSpacing(1.5)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

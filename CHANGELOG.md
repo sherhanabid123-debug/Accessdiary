@@ -4,6 +4,23 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Interface polish
+
+- One shared set of spacing, corner, type, colour and motion rules now covers every screen. They are listed in [AGENTS.md](AGENTS.md).
+- Small text is larger, and supporting text is darker.
+- Tappable cards respond to touch, and Before You Go cards in the Journal zoom into their place. Both respect Reduce Motion.
+- Journal: the sample notice is one line, so more of the user's own content fits on the first screen.
+- Places: the filters no longer flatten the top of the list, and fade at the edge.
+- Before You Go: "Sample" is no longer repeated on every line when all of a place's records are samples. It still appears on each line when sample and personal records are mixed.
+- Goals: removed the second "New Goal" button. The + at the top does the same job.
+- Rehab & Privacy: places, options and actions are separate, with a clear Create PDF button.
+- Compare Visits: the visit menus and summary boxes line up.
+- Fixed titles being cut off beside a badge, and icons overlapping very large text.
+
+**Why:** similar elements used many slightly different sizes and gaps, and small grey text was hard to read.
+
+**Checked:** 27 tests. In the simulator: all four tabs, the record form, a place, Journey Replay, Compare Visits and creating a PDF; Journal, Compare Visits and Journey Replay in dark mode; the four tabs and the top of the record form with very large text. **Not checked:** VoiceOver, Reduce Motion, a real iPhone, or how smooth the animations feel.
+
 ### Step 3a: Before You Go leads with a route
 
 - A place now opens with the most dependable recorded journey, stop by stop, with the reason it was chosen.

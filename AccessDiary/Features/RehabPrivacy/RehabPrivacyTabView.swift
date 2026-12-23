@@ -83,13 +83,15 @@ struct RehabPrivacyTabView: View {
         }
     }
 
+    @ViewBuilder
     private var rehabExportSection: some View {
-        Section {
-            if places.isEmpty {
+        if places.isEmpty {
+            Section("Consultation Summary") {
                 Text("Add at least one place and visit to generate a rehabilitation summary.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            } else {
+                    .foregroundStyle(AccessTheme.secondaryText)
+            }
+        } else {
+            Section {
                 ForEach(exportablePlaces) { place in
                     Toggle(isOn: Binding(
                         get: { !excludedPlaceIDs.contains(place.id) },
@@ -101,64 +103,74 @@ struct RehabPrivacyTabView: View {
                             }
                         }
                     )) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.xxs) {
                             Text(place.name)
-                                .font(.subheadline.weight(.medium))
                             Text("\(exportVisitCount(for: place)) \(exportVisitCount(for: place) == 1 ? "visit" : "visits")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .font(.footnote)
+                                .foregroundStyle(AccessTheme.secondaryText)
                         }
                     }
                 }
+            } header: {
+                Text("Places to Share")
+            }
 
+            Section("Also Include") {
                 if hasSampleData {
-                    Toggle("Include Sample Records", isOn: Binding(
+                    Toggle("Sample Records", isOn: Binding(
                         get: { includeSamples },
                         set: { includeSamplesChoice = $0 }
                     ))
                 }
-                Toggle("Include Functional Goals", isOn: $includeGoals)
-                Toggle("Include Supporting Photos", isOn: $includePhotos)
-
-                Button {
-                    generatePDF()
-                } label: {
-                    Label(isExportingPDF ? "Generating PDF..." : "Create Offline PDF Summary", systemImage: "doc.richtext")
-                        .frame(minHeight: 40)
-                }
-                .disabled(chosenPlaces.isEmpty || isExportingPDF)
-
-                if let exportedPDFURL {
-                    ShareLink(item: exportedPDFURL) {
-                        Label("Share Generated PDF", systemImage: "square.and.arrow.up")
-                            .fontWeight(.semibold)
-                            .foregroundStyle(AccessTheme.primary)
-                            .frame(minHeight: 40)
-                    }
-                }
-
-                Button {
-                    let report = buildCurrentReport()
-                    markdownPreviewText = ConsultationSummaryFormatter.renderMarkdownText(from: report)
-                } label: {
-                    Label("Preview Text Summary", systemImage: "doc.plaintext")
-                        .frame(minHeight: 40)
-                }
-                .disabled(chosenPlaces.isEmpty)
+                Toggle("Goals", isOn: $includeGoals)
+                Toggle("Photos", isOn: $includePhotos)
             }
-        } header: {
-            Text("Rehabilitation & Consultation Summary")
-        } footer: {
-            Text("You choose exactly what to share with physiotherapists, occupational therapists, or caregivers. Summaries are generated locally without network access.")
+
+            Section {
+                VStack(spacing: Space.m) {
+                    if let exportedPDFURL {
+                        ShareLink(item: exportedPDFURL) {
+                            exportLabel("Share PDF", symbol: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else {
+                        Button(action: generatePDF) {
+                            exportLabel(isExportingPDF ? "Creating PDF…" : "Create PDF Summary", symbol: "doc.richtext")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(chosenPlaces.isEmpty || isExportingPDF)
+                    }
+
+                    Button {
+                        markdownPreviewText = ConsultationSummaryFormatter.renderMarkdownText(from: buildCurrentReport())
+                    } label: {
+                        exportLabel("Preview as Text", symbol: "doc.plaintext")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(chosenPlaces.isEmpty)
+                }
+                .buttonBorderShape(.capsule)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            } footer: {
+                Text("You choose exactly what to share with physiotherapists, occupational therapists, or caregivers. Summaries are made on this iPhone, without a network connection.")
+            }
         }
+    }
+
+    private func exportLabel(_ title: String, symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .labelStyle(CompactLabelStyle())
+            .font(.headline)
+            .frame(maxWidth: .infinity, minHeight: 44)
     }
 
     private var privacyGuaranteeSection: some View {
         Section("Privacy & Offline Design") {
             Label("100% On-Device Storage", systemImage: "lock.shield.fill")
             Text("AccessDiary requires no internet connection, no account, and no cloud database. Photos, notes, and places stay privately on your iPhone unless you explicitly export them.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
         }
     }
 
@@ -192,7 +204,7 @@ struct RehabPrivacyTabView: View {
         Section {
             if let statusBannerMessage {
                 Text(statusBannerMessage)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(AccessTheme.primary)
             }
 

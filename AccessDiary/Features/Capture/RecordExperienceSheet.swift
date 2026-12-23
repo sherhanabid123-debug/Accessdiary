@@ -240,9 +240,9 @@ struct RecordExperienceSheet: View {
 
             Text(isJourneyMode
                  ? "Connect stages like Parking → Entrance → Rest Area → Exit for Journey Replay."
-                 : "Low-friction capture for a single barrier, facilitator, or moment.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                 : "Record one thing that was difficult, or that helped.")
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
         }
     }
 
@@ -297,7 +297,7 @@ struct RecordExperienceSheet: View {
                         if reduceMotion {
                             isVisitContextExpanded = newValue
                         } else {
-                            withAnimation(.easeInOut(duration: 0.2)) {
+                            withAnimation(AccessTheme.motion) {
                                 isVisitContextExpanded = newValue
                             }
                         }
@@ -315,13 +315,13 @@ struct RecordExperienceSheet: View {
                 TextField("Surrounding conditions (weather, crowds, timing)", text: $visitContextNote, axis: .vertical)
                     .lineLimit(1...3)
             } label: {
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text("Visit Context (Optional)")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     Text(visitContextSummary)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .lineLimit(2)
                 }
                 .padding(.vertical, 2)
@@ -344,12 +344,12 @@ struct RecordExperienceSheet: View {
                     }
 
                     if stages.count > 1 {
-                        HStack(spacing: 4) {
+                        HStack(spacing: Space.xs) {
                             Button {
                                 stages.swapAt(index, index - 1)
                             } label: {
                                 Image(systemName: "arrow.up.circle")
-                                    .frame(minWidth: 36, minHeight: 36)
+                                    .frame(minWidth: 44, minHeight: 44)
                             }
                             .disabled(index == 0)
                             .accessibilityLabel("Move stage up")
@@ -358,7 +358,7 @@ struct RecordExperienceSheet: View {
                                 stages.swapAt(index, index + 1)
                             } label: {
                                 Image(systemName: "arrow.down.circle")
-                                    .frame(minWidth: 36, minHeight: 36)
+                                    .frame(minWidth: 44, minHeight: 44)
                             }
                             .disabled(index == stages.count - 1)
                             .accessibilityLabel("Move stage down")
@@ -367,7 +367,7 @@ struct RecordExperienceSheet: View {
                                 stages.remove(at: index)
                             } label: {
                                 Image(systemName: "trash.circle")
-                                    .frame(minWidth: 36, minHeight: 36)
+                                    .frame(minWidth: 44, minHeight: 44)
                             }
                             .accessibilityLabel("Remove stage")
                         }
@@ -393,14 +393,14 @@ struct RecordExperienceSheet: View {
 
             if stages[index].outcome == .completedWithHumanSupport {
                 Label("Remember to note the person's help as a facilitator below so AccessDiary flags whether it may be available next time.", systemImage: "info.circle.fill")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(AccessTheme.uncertain)
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 Text("What made it difficult or helped?")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
 
                 // Factors list
                 ForEach(stages[index].factors) { factor in
@@ -414,14 +414,16 @@ struct RecordExperienceSheet: View {
                     }
                 }
 
-                AccessibilityAdaptiveStack(spacing: 10) {
+                AccessibilityAdaptiveStack(spacing: Space.m) {
                     Button {
                         activeFactorStageID = stageID
                         initialFactorKind = .barrier
                         showingFactorSheet = true
                     } label: {
                         Label("Add Barrier", systemImage: "exclamationmark.triangle")
-                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .labelStyle(CompactLabelStyle())
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.bordered)
                     .tint(AccessTheme.barrier)
@@ -432,7 +434,9 @@ struct RecordExperienceSheet: View {
                         showingFactorSheet = true
                     } label: {
                         Label("Add Facilitator", systemImage: "hand.thumbsup")
-                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .labelStyle(CompactLabelStyle())
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.bordered)
                     .tint(AccessTheme.facilitator)
@@ -442,13 +446,13 @@ struct RecordExperienceSheet: View {
 
             // Photos
             ForEach(Array(stages[index].photos.enumerated()), id: \.element.id) { photoIndex, photo in
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     if let uiImage = UIImage(data: photo.imageData) {
                         Image(uiImage: uiImage)
                             .resizable()
                             .scaledToFill()
                             .frame(maxHeight: 150)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .clipShape(RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius))
                             .accessibilityLabel(
                                 photo.accessibilityDescription.isEmpty
                                 ? (photo.caption.isEmpty ? "Attached environmental photo" : photo.caption)
@@ -457,11 +461,11 @@ struct RecordExperienceSheet: View {
                     }
                     TextField("Caption (optional)", text: $stages[index].photos[photoIndex].caption)
                     TextField("Photo description for VoiceOver", text: $stages[index].photos[photoIndex].accessibilityDescription)
-                        .font(.caption)
+                        .font(.footnote)
                     Button("Remove Photo", role: .destructive) {
                         stages[index].photos.remove(at: photoIndex)
                     }
-                    .font(.caption)
+                    .font(.footnote)
                 }
             }
 

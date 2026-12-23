@@ -38,7 +38,7 @@ struct JourneyReplayView: View {
 
     private var visitContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: Space.l) {
                 visitHeaderCard
 
                 if encounters.isEmpty {
@@ -122,9 +122,9 @@ struct JourneyReplayView: View {
     }
 
     private var visitHeaderCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     if let place = visit.place {
                         Label(place.name, systemImage: place.category.symbolName)
                             .font(.subheadline.weight(.semibold))
@@ -134,7 +134,7 @@ struct JourneyReplayView: View {
                         .font(.title3.bold())
                     Text(visit.visitedAt.formatted(date: .abbreviated, time: .shortened))
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(AccessTheme.secondaryText)
                 }
                 Spacer()
                 if visit.isSampleData {
@@ -144,16 +144,16 @@ struct JourneyReplayView: View {
 
             if !visit.mobilityAidSummary.isEmpty || visit.energyContext != .unspecified {
                 Divider()
-                AccessibilityAdaptiveStack(spacing: 10) {
+                AccessibilityAdaptiveStack(spacing: Space.m) {
                     if !visit.mobilityAidSummary.isEmpty {
                         Label(visit.mobilityAidSummary, systemImage: "figure.roll")
-                            .font(.caption.weight(.medium))
+                            .font(.footnote.weight(.medium))
                             .foregroundStyle(.primary)
                     }
                     if visit.energyContext != .unspecified {
                         Label(visit.energyContext.displayName, systemImage: visit.energyContext.symbolName)
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(AccessTheme.secondaryText)
                     }
                 }
             }
@@ -161,7 +161,7 @@ struct JourneyReplayView: View {
             if !visit.contextNote.isEmpty {
                 Text(visit.contextNote)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -169,38 +169,39 @@ struct JourneyReplayView: View {
     }
 
     private var replayControlsHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack {
                 Text("Journey Stages (\(encounters.count))")
-                    .font(.headline)
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(showOverviewList ? "Step-by-Step" : "View All") {
-                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                    withAnimation(reduceMotion ? nil : AccessTheme.motion) {
                         showOverviewList.toggle()
                     }
                 }
                 .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 36)
+                .frame(minHeight: 44)
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     ForEach(Array(encounters.enumerated()), id: \.element.id) { idx, enc in
                         let isSelected = idx == selectedStageIndex && !showOverviewList
                         Button {
                             HapticsService.tap(enabled: preferences.hapticsEnabled)
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                            withAnimation(reduceMotion ? nil : AccessTheme.motion) {
                                 selectedStageIndex = idx
                                 showOverviewList = false
                             }
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: Space.s) {
                                 Text("\(idx + 1).")
                                     .fontWeight(.bold)
                                 Image(systemName: enc.journeyStage.symbolName)
                                 Text(enc.journeyStage.displayName)
                             }
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
                             .foregroundStyle(isSelected ? .white : .primary)
@@ -217,14 +218,15 @@ struct JourneyReplayView: View {
                         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                     }
                 }
-                .padding(.vertical, 2)
+                .padding(.vertical, Space.xxs)
             }
+            .scrollClipDisabled()
         }
     }
 
     @ViewBuilder
     private func stageDetailCard(_ encounter: Encounter, index: Int, total: Int) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: Space.l) {
             HStack {
                 Label(
                     total > 1 ? "Stage \(index + 1) of \(total) • \(encounter.journeyStage.displayName)" : encounter.journeyStage.displayName,
@@ -242,7 +244,7 @@ struct JourneyReplayView: View {
             OutcomeBadge(outcome: encounter.outcome)
 
             if !encounter.barriers.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     Text("Barriers Encountered")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AccessTheme.barrier)
@@ -258,7 +260,7 @@ struct JourneyReplayView: View {
             }
 
             if !encounter.facilitators.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.s) {
                     Text("What Helped & Support Dependability")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(AccessTheme.facilitator)
@@ -274,17 +276,17 @@ struct JourneyReplayView: View {
             }
 
             if !encounter.photos.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: Space.m) {
                     Text("Environmental Photos")
                         .font(.subheadline.weight(.semibold))
                     ForEach(encounter.photos) { photo in
                         if let uiImage = UIImage(data: photo.imageData) {
-                            VStack(alignment: .leading, spacing: 6) {
+                            VStack(alignment: .leading, spacing: Space.s) {
                                 Image(uiImage: uiImage)
                                     .resizable()
                                     .scaledToFit()
                                     .frame(maxWidth: .infinity, maxHeight: 220)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .clipShape(RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
                                     .accessibilityLabel(
                                         photo.accessibilityDescription.isEmpty
                                         ? (photo.caption.isEmpty ? "Environmental photo" : photo.caption)
@@ -292,8 +294,8 @@ struct JourneyReplayView: View {
                                     )
                                 if !photo.caption.isEmpty {
                                     Text(photo.caption)
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(.secondary)
+                                        .font(.footnote.weight(.medium))
+                                        .foregroundStyle(AccessTheme.secondaryText)
                                 }
                             }
                         }
@@ -302,7 +304,7 @@ struct JourneyReplayView: View {
             }
 
             if !encounter.notes.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text("Personal Notes")
                         .font(.subheadline.weight(.semibold))
                     Text(encounter.notes)
@@ -312,32 +314,32 @@ struct JourneyReplayView: View {
             }
 
             if !encounter.futureConsideration.isEmpty {
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: Space.m) {
                     Image(systemName: "lightbulb.fill")
                         .foregroundStyle(AccessTheme.uncertain)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.xxs) {
                         Text("Remember for Next Time")
-                            .font(.caption.weight(.bold))
+                            .font(.footnote.weight(.bold))
                             .foregroundStyle(AccessTheme.uncertain)
                         Text(encounter.futureConsideration)
                             .font(.subheadline)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(12)
+                .padding(Space.m)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
             }
         }
         .accessCard()
     }
 
     private var previousNextControls: some View {
-        AccessibilityAdaptiveStack(spacing: 12) {
+        AccessibilityAdaptiveStack(spacing: Space.m) {
             Button {
                 HapticsService.tap(enabled: preferences.hapticsEnabled)
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                withAnimation(reduceMotion ? nil : AccessTheme.motion) {
                     selectedStageIndex = max(0, selectedStageIndex - 1)
                 }
             } label: {
@@ -350,7 +352,7 @@ struct JourneyReplayView: View {
 
             Button {
                 HapticsService.tap(enabled: preferences.hapticsEnabled)
-                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+                withAnimation(reduceMotion ? nil : AccessTheme.motion) {
                     selectedStageIndex = min(encounters.count - 1, selectedStageIndex + 1)
                 }
             } label: {
@@ -364,7 +366,7 @@ struct JourneyReplayView: View {
     }
 
     private var allStagesOverview: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             ForEach(Array(encounters.enumerated()), id: \.element.id) { idx, enc in
                 stageDetailCard(enc, index: idx, total: encounters.count)
             }

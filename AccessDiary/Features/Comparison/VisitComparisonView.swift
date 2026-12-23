@@ -22,7 +22,7 @@ struct VisitComparisonView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.l) {
                 if sortedVisits.count < 2 {
                     ContentUnavailableView(
                         "Need Two Visits to Compare",
@@ -53,30 +53,48 @@ struct VisitComparisonView: View {
         }
     }
 
+    /// A menu picker indents titles that wrap, so the label is drawn here to stay in line with the card.
+    private func visitMenu(_ title: String, selection: Binding<UUID?>) -> some View {
+        let selected = sortedVisits.first { $0.id == selection.wrappedValue }
+        return Menu {
+            Picker(title, selection: selection) {
+                ForEach(sortedVisits) { visit in
+                    Text(menuTitle(for: visit)).tag(Optional(visit.id))
+                }
+            }
+        } label: {
+            HStack(spacing: Space.s) {
+                Text(selected.map(menuTitle) ?? "Choose a visit")
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(AccessTheme.primary)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(selected.map(menuTitle) ?? "None chosen")
+    }
+
+    private func menuTitle(for visit: Visit) -> String {
+        "\(visit.title) (\(visit.visitedAt.formatted(date: .abbreviated, time: .omitted)))"
+    }
+
     private var visitSelectorsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Select Visits to Compare")
                 .font(.headline)
 
-            Picker("Visit A", selection: $firstVisitID) {
-                ForEach(sortedVisits) { visit in
-                    Text("\(visit.title) (\(visit.visitedAt.formatted(date: .abbreviated, time: .omitted)))")
-                        .tag(Optional(visit.id))
-                }
-            }
-            .pickerStyle(.menu)
-
-            Picker("Visit B", selection: $secondVisitID) {
-                ForEach(sortedVisits) { visit in
-                    Text("\(visit.title) (\(visit.visitedAt.formatted(date: .abbreviated, time: .omitted)))")
-                        .tag(Optional(visit.id))
-                }
-            }
-            .pickerStyle(.menu)
+            visitMenu("First visit", selection: $firstVisitID)
+            visitMenu("Second visit", selection: $secondVisitID)
 
             if firstVisitID == secondVisitID {
                 Text("Choose two different visits to see differences.")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(AccessTheme.uncertain)
             }
         }
@@ -84,24 +102,24 @@ struct VisitComparisonView: View {
     }
 
     private func interpretationCard(_ note: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Space.m) {
             Image(systemName: "info.circle.fill")
                 .foregroundStyle(AccessTheme.primary)
                 .accessibilityHidden(true)
             Text(note)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .accessCard(background: AccessTheme.primarySoft, border: AccessTheme.primary.opacity(0.18))
     }
 
     private func contextShiftCard(_ comparison: VisitComparison) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Context Across Both Visits")
                 .font(.headline)
 
-            AccessibilityAdaptiveStack(spacing: 12) {
+            AccessibilityAdaptiveStack(spacing: Space.m, verticalAlignment: .top) {
                 visitMiniSummary(label: "Earlier", snapshot: comparison.earlier)
                 visitMiniSummary(label: "Later", snapshot: comparison.later)
             }
@@ -110,8 +128,8 @@ struct VisitComparisonView: View {
                 Divider()
                 ForEach(comparison.contextChanges, id: \.self) { change in
                     Label(change, systemImage: "arrow.triangle.2.circlepath")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                 }
             }
         }
@@ -119,38 +137,38 @@ struct VisitComparisonView: View {
     }
 
     private func visitMiniSummary(label: String, snapshot: VisitSummarySnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(label.uppercased())
-                .font(.caption2.weight(.bold))
+                .font(.caption.weight(.bold))
                 .foregroundStyle(AccessTheme.primary)
             Text(snapshot.title)
                 .font(.subheadline.weight(.semibold))
             Text(snapshot.visitedAt.formatted(date: .abbreviated, time: .omitted))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
             if !snapshot.mobilityAidSummary.isEmpty {
                 Text(snapshot.mobilityAidSummary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
             }
             Text("Energy: \(snapshot.energyContext.displayName)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
         }
-        .padding(10)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
     }
 
     private func keyObservationsCard(_ comparison: VisitComparison) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text("Key Differences Observed")
                 .font(.headline)
             ForEach(comparison.keyObservations, id: \.self) { item in
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: Space.s) {
                     Image(systemName: "sparkles")
                         .foregroundStyle(AccessTheme.primary)
-                        .font(.caption)
+                        .font(.footnote)
                         .padding(.top, 3)
                         .accessibilityHidden(true)
                     Text(item)
@@ -163,21 +181,21 @@ struct VisitComparisonView: View {
     }
 
     private func stageComparisonsSection(_ comparison: VisitComparison) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Stage-by-Stage Breakdown")
                 .font(.headline)
 
             ForEach(comparison.stageComparisons) { stageComp in
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: Space.m) {
                     Label(stageComp.stage.displayName, systemImage: stageComp.stage.symbolName)
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(AccessTheme.primary)
 
                     Text(stageComp.changeSummary)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(AccessTheme.secondaryText)
 
-                    AccessibilityAdaptiveStack(spacing: 12, verticalAlignment: .top) {
+                    AccessibilityAdaptiveStack(spacing: Space.m, verticalAlignment: .top) {
                         stageColumn(
                             heading: "Earlier",
                             activity: stageComp.earlierActivity,
@@ -206,37 +224,37 @@ struct VisitComparisonView: View {
         barriers: [String],
         facilitators: [String]
     ) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text(heading)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(AccessTheme.secondaryText)
 
             if let activity {
                 Text(activity)
-                    .font(.caption.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                 if let outcome {
                     Text(outcome.shortLabel)
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption.weight(.semibold))
                         .foregroundStyle(AccessTheme.primary)
                 }
                 if !barriers.isEmpty {
                     Text("Barriers: \(barriers.joined(separator: ", "))")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(AccessTheme.barrier)
                 }
                 if !facilitators.isEmpty {
                     Text("Helped: \(facilitators.joined(separator: ", "))")
-                        .font(.caption2)
+                        .font(.caption)
                         .foregroundStyle(AccessTheme.facilitator)
                 }
             } else {
                 Text("Not recorded in this visit")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .font(.caption)
+                    .foregroundStyle(AccessTheme.secondaryText)
             }
         }
-        .padding(10)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
     }
 }

@@ -88,7 +88,7 @@ struct FactorPickerSheet: View {
                                         .foregroundStyle(AccessTheme.primary)
                                 }
                             }
-                            .frame(minHeight: 40)
+                            .frame(minHeight: 44)
                         }
                     }
                 }
@@ -124,8 +124,8 @@ struct FactorPickerSheet: View {
                         }
 
                         Text(dependability.guidanceNote)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(AccessTheme.secondaryText)
                     }
 
                     TextField("Optional extra context", text: $detail, axis: .vertical)

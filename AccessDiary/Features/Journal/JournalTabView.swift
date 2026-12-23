@@ -13,6 +13,7 @@ struct JournalTabView: View {
 
     @State private var showingRecordSheet = false
     @State private var showWalkthrough = false
+    @Namespace private var placeCards
 
     private var hasSampleData: Bool {
         visits.contains(where: \.isSampleData) || places.contains(where: \.isSampleData)
@@ -25,18 +26,18 @@ struct JournalTabView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: Space.xl) {
                     heroRecordCard
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Space.l)
 
                     if hasSampleData {
-                        SampleDataBanner {
-                            selectedTab = .rehabPrivacy
+                        VStack(alignment: .leading, spacing: Space.xs) {
+                            guidedStoryCard
+                            SampleDataBanner {
+                                selectedTab = .rehabPrivacy
+                            }
                         }
-                        .padding(.horizontal, 16)
-
-                        guidedStoryCard
-                            .padding(.horizontal, 16)
+                        .padding(.horizontal, Space.l)
                     }
 
                     if !places.isEmpty {
@@ -44,10 +45,10 @@ struct JournalTabView: View {
                     }
 
                     recentVisitsSection
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, Space.l)
                 }
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+                .padding(.top, Space.m)
+                .padding(.bottom, Space.s)
             }
             .safeAreaPadding(.bottom, 16)
             .modifier(JournalScrollEdgeModifier())
@@ -60,8 +61,8 @@ struct JournalTabView: View {
     }
 
     private var heroRecordCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 Text("Every Experience Matters")
                     .font(.title3.bold())
                     .foregroundStyle(.primary)
@@ -69,7 +70,7 @@ struct JournalTabView: View {
 
                 Text("Document barriers, what helped, and whether support can be relied on next time—privately on your device.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -96,14 +97,14 @@ struct JournalTabView: View {
                     if reduceMotion {
                         showWalkthrough = newValue
                     } else {
-                        withAnimation(.easeInOut(duration: 0.2)) {
+                        withAnimation(AccessTheme.motion) {
                             showWalkthrough = newValue
                         }
                     }
                 }
             )
         ) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 walkthroughStep(
                     number: "1",
                     title: "Before You Go & Support Uncertainty",
@@ -131,8 +132,8 @@ struct JournalTabView: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(AccessTheme.primary)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 13)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             AccessTheme.primarySoft,
@@ -146,21 +147,21 @@ struct JournalTabView: View {
     }
 
     private func walkthroughStep(number: String, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: Space.m) {
             Text(number)
-                .font(.caption.bold())
+                .font(.footnote.bold())
                 .foregroundStyle(.white)
-                .frame(width: 22, height: 22)
+                .frame(minWidth: 22, minHeight: 22)
                 .background(AccessTheme.primary, in: Circle())
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(title)
-                    .font(.caption.weight(.bold))
+                    .font(.footnote.weight(.bold))
                     .foregroundStyle(.primary)
                 Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .lineSpacing(1.5)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -168,20 +169,21 @@ struct JournalTabView: View {
     }
 
     private var beforeYouGoStrip: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Before You Go")
-                    .font(.headline)
+                    .font(.title3.bold())
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("All Places") {
                     selectedTab = .places
                 }
                 .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 36)
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
                 .accessibilityHint("Switches to the Places tab.")
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Space.l)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 Grid(horizontalSpacing: 12) {
@@ -190,6 +192,7 @@ struct JournalTabView: View {
                             let brief = PreparationEngine.makeBrief(for: place)
                             NavigationLink {
                                 PlaceDetailView(place: place)
+                                    .navigationTransition(.zoom(sourceID: place.id, in: placeCards))
                             } label: {
                                 BeforeYouGoPlaceCard(
                                     place: place,
@@ -197,8 +200,9 @@ struct JournalTabView: View {
                                     contentWidth: carouselContentWidth,
                                     isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
                                 )
+                                .matchedTransitionSource(id: place.id, in: placeCards)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(CardButtonStyle())
                         }
                     }
                 }
@@ -208,9 +212,10 @@ struct JournalTabView: View {
     }
 
     private var recentVisitsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Recent Experiences")
-                .font(.headline)
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
 
             if visits.isEmpty {
                 ContentUnavailableView(
@@ -220,14 +225,14 @@ struct JournalTabView: View {
                 )
                 .accessCard()
             } else {
-                VStack(spacing: 12) {
+                LazyVStack(spacing: Space.m) {
                     ForEach(visits) { visit in
                         NavigationLink {
                             JourneyReplayView(visit: visit)
                         } label: {
                             JournalVisitCard(visit: visit)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(CardButtonStyle())
                     }
                 }
             }
@@ -249,15 +254,15 @@ private struct BeforeYouGoPlaceCard: View {
             return ("Feature availability may vary", "clock.badge.questionmark", AccessTheme.variable)
         }
         if brief.totalVisits == 0 {
-            return ("No visits logged yet", nil, .secondary)
+            return ("No visits logged yet", nil, AccessTheme.secondaryText)
         }
         let visitWord = brief.totalVisits == 1 ? "visit" : "visits"
-        return ("\(brief.totalVisits) \(visitWord) logged", nil, .secondary)
+        return ("\(brief.totalVisits) \(visitWord) logged", nil, AccessTheme.secondaryText)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .center, spacing: Space.s) {
                 Image(systemName: place.category.symbolName)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AccessTheme.primary)
@@ -283,7 +288,7 @@ private struct BeforeYouGoPlaceCard: View {
             Spacer(minLength: 2)
 
             Text(statusInfo.text)
-                .font(.caption.weight(statusInfo.symbol == nil ? .regular : .medium))
+                .font(.footnote.weight(statusInfo.symbol == nil ? .regular : .medium))
                 .foregroundStyle(statusInfo.color)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -311,12 +316,12 @@ private struct JournalVisitCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.m) {
+            HStack(alignment: .top, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     if let place = visit.place {
                         Label(place.name, systemImage: place.category.symbolName)
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(AccessTheme.primary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -328,32 +333,32 @@ private struct JournalVisitCard: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     Text(visit.visitedAt.formatted(date: .abbreviated, time: .omitted))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                 }
 
                 Spacer(minLength: 6)
 
-                HStack(spacing: 6) {
+                HStack(spacing: Space.s) {
                     if visit.isSampleData {
                         SampleDataBadge()
                     }
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .accessibilityHidden(true)
                 }
                 .padding(.top, 2)
             }
 
-            AccessibilityAdaptiveStack(spacing: 10, horizontalAlignment: .leading, verticalAlignment: .center) {
+            AccessibilityAdaptiveStack(spacing: Space.m, horizontalAlignment: .leading, verticalAlignment: .center) {
                 Label(stageSummaryText, systemImage: stageSummarySymbol)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(AccessTheme.secondaryText)
 
                 if visit.uncertainSupportCount > 0 {
                     Label("\(visit.uncertainSupportCount) uncertain support", systemImage: "exclamationmark.bubble.fill")
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(AccessTheme.uncertain)
                 }
             }

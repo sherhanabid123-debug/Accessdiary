@@ -7,7 +7,7 @@ struct PlaceDetailView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let place: Place
 
-    @ScaledMetric(relativeTo: .caption) private var rowIconWidth: CGFloat = 18
+    @ScaledMetric(relativeTo: .footnote) private var rowIconWidth: CGFloat = 18
     @State private var showingRecordSheet = false
     @State private var showMoreDetails = false
 
@@ -52,7 +52,7 @@ struct PlaceDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 placeHeaderCard
                 beforeYouGoCard
                 actionButtonsRow
@@ -62,9 +62,9 @@ struct PlaceDetailView: View {
                     linkedGoalsSection
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
+            .padding(.horizontal, Space.l)
+            .padding(.top, Space.m)
+            .padding(.bottom, Space.s)
         }
         .safeAreaPadding(.bottom, 16)
         .modifier(PlaceDetailScrollEdgeModifier())
@@ -77,8 +77,8 @@ struct PlaceDetailView: View {
     }
 
     private var placeHeaderCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            AccessibilityAdaptiveStack(spacing: 8, horizontalAlignment: .leading, verticalAlignment: .center) {
+        VStack(alignment: .leading, spacing: Space.s) {
+            AccessibilityAdaptiveStack(spacing: Space.s, horizontalAlignment: .leading, verticalAlignment: .center) {
                 Label(place.category.displayName, systemImage: place.category.symbolName)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AccessTheme.primary)
@@ -99,14 +99,14 @@ struct PlaceDetailView: View {
             if !place.notes.isEmpty {
                 Text(place.notes)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             if brief.hasMixedSources {
                 Text("Includes both your personal visits and bundled sample records.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -117,16 +117,16 @@ struct PlaceDetailView: View {
     private var beforeYouGoCard: some View {
         let selection = RouteEngine.selectRoute(for: place)
 
-        return VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Label("Before You Go", systemImage: "checklist")
                     .font(.title3.bold())
                     .foregroundStyle(AccessTheme.primary)
 
                 if let lastVisited = brief.lastVisitedAt {
                     Text("Last visited \(lastVisited.formatted(date: .abbreviated, time: .omitted))")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -165,29 +165,31 @@ struct PlaceDetailView: View {
 
     private var verificationNote: some View {
         // Historical vs current verification disclaimer
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: Space.s) {
             Image(systemName: "clock.arrow.circlepath")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(AccessTheme.secondaryText)
                 .padding(.top, 1)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(brief.verificationDisclaimer)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if brief.hasSampleObservations {
-                    Text("Observations marked Sample are included for demonstration and are not personally verified.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(brief.hasMixedSources
+                         ? "Observations marked Sample are included for demonstration and are not personally verified."
+                         : "These are sample visits for demonstration, not your own.")
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .padding(10)
+        .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 
@@ -195,7 +197,7 @@ struct PlaceDetailView: View {
     private var observationSections: some View {
         // 1. May not be there (uncertain + variable support, each shown once)
         if !mayNotBeThereWarnings.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 Label("May not be there", systemImage: "exclamationmark.bubble.fill")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(AccessTheme.uncertain)
@@ -204,19 +206,19 @@ struct PlaceDetailView: View {
                 ForEach(mayNotBeThereWarnings) { warning in
                     MayNotBeThereRow(
                         warning: warning,
-                        showSourceBadge: brief.hasSampleObservations,
+                        showSourceBadge: brief.hasMixedSources,
                         showPersonalBadge: brief.hasMixedSources
                     )
                 }
             }
-            .padding(12)
+            .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
         }
 
         // 2. Watch out for (barriers)
         if !brief.recurringBarriers.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 Text("Watch out for")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AccessTheme.barrier)
@@ -224,7 +226,7 @@ struct PlaceDetailView: View {
                 ForEach(brief.recurringBarriers) { barrier in
                     BarrierSummaryRow(
                         barrier: barrier,
-                        showSourceBadge: brief.hasSampleObservations,
+                        showSourceBadge: brief.hasMixedSources,
                         showPersonalBadge: brief.hasMixedSources,
                         isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
                     )
@@ -234,7 +236,7 @@ struct PlaceDetailView: View {
 
         // 3. What worked before (predictable/remaining facilitators, no duplicates)
         if !predictableFacilitators.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 Text("What worked before")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AccessTheme.facilitator)
@@ -242,7 +244,7 @@ struct PlaceDetailView: View {
                 ForEach(predictableFacilitators) { fac in
                     FacilitatorSummaryRow(
                         facilitator: fac,
-                        showSourceBadge: brief.hasSampleObservations,
+                        showSourceBadge: brief.hasMixedSources,
                         showPersonalBadge: brief.hasMixedSources
                     )
                 }
@@ -254,27 +256,27 @@ struct PlaceDetailView: View {
     private var remindersSection: some View {
         // 4. My reminders (user-authored reminders)
         if !userAuthoredReminders.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.m) {
                 Text("My reminders")
                     .font(.subheadline.weight(.semibold))
 
                 ForEach(userAuthoredReminders) { reminder in
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: Space.s) {
                         Image(systemName: "bookmark.fill")
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(AccessTheme.primary)
                             .frame(minWidth: rowIconWidth, alignment: .center)
                             .padding(.top, 3)
                             .accessibilityHidden(true)
 
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text(reminder.text)
                                 .font(.subheadline)
                                 .foregroundStyle(.primary)
                                 .lineSpacing(1.5)
                                 .fixedSize(horizontal: false, vertical: true)
 
-                            if brief.hasSampleObservations {
+                            if brief.hasMixedSources {
                                 ObservationSourceBadge(
                                     source: reminder.source,
                                     showPersonalBadge: brief.hasMixedSources
@@ -301,25 +303,25 @@ struct PlaceDetailView: View {
                         if reduceMotion {
                             showMoreDetails = newValue
                         } else {
-                            withAnimation(.easeInOut(duration: 0.2)) {
+                            withAnimation(AccessTheme.motion) {
                                 showMoreDetails = newValue
                             }
                         }
                     }
                 )
             ) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     if leadsWithRoute {
                         observationSections
                     }
 
                     if let latestOutcome = brief.latestOutcomeDescription {
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             Text("Latest Visit Summary")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(AccessTheme.secondaryText)
                             Text(latestOutcome)
-                                .font(.caption)
+                                .font(.footnote)
                                 .foregroundStyle(.primary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -327,27 +329,27 @@ struct PlaceDetailView: View {
                     }
 
                     if !generatedReminders.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
+                        VStack(alignment: .leading, spacing: Space.s) {
                             Text("Generated Preparation Checklist")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(AccessTheme.secondaryText)
 
                             ForEach(generatedReminders) { reminder in
-                                HStack(alignment: .top, spacing: 8) {
+                                HStack(alignment: .top, spacing: Space.s) {
                                     Image(systemName: "checkmark.circle")
-                                        .font(.caption)
+                                        .font(.footnote)
                                         .foregroundStyle(AccessTheme.primary)
                                         .padding(.top, 2)
                                         .accessibilityHidden(true)
 
-                                    VStack(alignment: .leading, spacing: 4) {
+                                    VStack(alignment: .leading, spacing: Space.xs) {
                                         Text(reminder.text)
-                                            .font(.caption)
+                                            .font(.footnote)
                                             .foregroundStyle(.primary)
                                             .lineSpacing(1.5)
                                             .fixedSize(horizontal: false, vertical: true)
 
-                                        if brief.hasSampleObservations {
+                                        if brief.hasMixedSources {
                                             ObservationSourceBadge(
                                                 source: reminder.source,
                                                 showPersonalBadge: brief.hasMixedSources
@@ -359,11 +361,11 @@ struct PlaceDetailView: View {
                             }
                         }
                     } else if brief.sourcedReminders.isEmpty && !brief.prepChecklist.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: Space.s) {
                             ForEach(brief.prepChecklist, id: \.self) { item in
                                 Label(item, systemImage: "checkmark.circle")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.footnote)
+                                    .foregroundStyle(AccessTheme.secondaryText)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                         }
@@ -386,7 +388,7 @@ struct PlaceDetailView: View {
     }
 
     private var actionButtonsRow: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Space.m) {
             Button {
                 showingRecordSheet = true
             } label: {
@@ -414,14 +416,15 @@ struct PlaceDetailView: View {
     }
 
     private var visitHistorySection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Recorded Visits (\(visits.count))")
-                .font(.headline)
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
 
             if visits.isEmpty {
                 Text("No visits recorded at \(place.name) yet.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .accessCard()
             } else {
                 ForEach(visits) { visit in
@@ -430,24 +433,25 @@ struct PlaceDetailView: View {
                     } label: {
                         VisitRowCard(visit: visit, showPlaceName: false)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CardButtonStyle())
                 }
             }
         }
     }
 
     private var linkedGoalsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             Text("Linked Goals")
-                .font(.headline)
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
             ForEach(place.goals) { goal in
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Label(goal.title, systemImage: goal.status.symbolName)
                         .font(.subheadline.weight(.semibold))
                     if !goal.preferredStrategy.isEmpty {
                         Text(goal.preferredStrategy)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(AccessTheme.secondaryText)
                     }
                 }
                 .accessCard()
@@ -463,7 +467,7 @@ private struct MayNotBeThereRow: View {
     let showPersonalBadge: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Text("• \(warning.message)")
                 .font(.subheadline)
                 .foregroundStyle(.primary)
@@ -471,7 +475,7 @@ private struct MayNotBeThereRow: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) {
+                HStack(spacing: Space.s) {
                     if showSourceBadge {
                         ObservationSourceBadge(
                             source: warning.source,
@@ -481,7 +485,7 @@ private struct MayNotBeThereRow: View {
                     CompactDependabilityPill(dependability: warning.dependability)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     if showSourceBadge {
                         ObservationSourceBadge(
                             source: warning.source,
@@ -505,13 +509,13 @@ struct PlaceDetailBadgePill: View {
     var accessibilityHintText: String?
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: Space.xs) {
             Image(systemName: symbolName)
-                .font(.caption2.weight(.semibold))
+                .font(.caption.weight(.semibold))
                 .accessibilityHidden(true)
 
             Text(title)
-                .font(.caption2.weight(.semibold))
+                .font(.caption.weight(.semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(foregroundColor)
@@ -598,7 +602,7 @@ private struct BarrierSummaryRow: View {
     let showSourceBadge: Bool
     let showPersonalBadge: Bool
     let isAccessibilitySize: Bool
-    @ScaledMetric(relativeTo: .caption) private var rowIconWidth: CGFloat = 18
+    @ScaledMetric(relativeTo: .footnote) private var rowIconWidth: CGFloat = 18
 
     private var showsMetadata: Bool {
         barrier.count > 1 || (showSourceBadge && (barrier.source != .personal || showPersonalBadge))
@@ -606,11 +610,11 @@ private struct BarrierSummaryRow: View {
 
     @ViewBuilder
     private var metadataBadges: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s) {
             if barrier.count > 1 {
                 Text("\(barrier.count)×")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AccessTheme.secondaryText)
                     .fixedSize(horizontal: true, vertical: true)
                     .accessibilityLabel("Recorded \(barrier.count) times")
             }
@@ -624,17 +628,17 @@ private struct BarrierSummaryRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: Space.s) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(AccessTheme.barrier)
-                .font(.caption)
+                .font(.footnote)
                 .frame(minWidth: rowIconWidth, alignment: .center)
                 .padding(.top, 2)
                 .accessibilityHidden(true)
 
             if !showsMetadata {
                 Text(barrier.label)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -642,9 +646,9 @@ private struct BarrierSummaryRow: View {
                 stackedContent
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: 8) {
+                    HStack(alignment: .center, spacing: Space.s) {
                         Text(barrier.label)
-                            .font(.caption)
+                            .font(.footnote)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -662,9 +666,9 @@ private struct BarrierSummaryRow: View {
     }
 
     private var stackedContent: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(barrier.label)
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -678,22 +682,22 @@ private struct FacilitatorSummaryRow: View {
     let facilitator: FactorCount
     let showSourceBadge: Bool
     let showPersonalBadge: Bool
-    @ScaledMetric(relativeTo: .caption) private var rowIconWidth: CGFloat = 18
+    @ScaledMetric(relativeTo: .footnote) private var rowIconWidth: CGFloat = 18
 
     private var showsSource: Bool {
         showSourceBadge && (facilitator.source != .personal || showPersonalBadge)
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: Space.s) {
             Image(systemName: "hand.thumbsup.fill")
                 .foregroundStyle(AccessTheme.facilitator)
-                .font(.caption)
+                .font(.footnote)
                 .frame(minWidth: rowIconWidth, alignment: .center)
                 .padding(.top, 2)
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(facilitator.label)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.primary)
@@ -702,11 +706,11 @@ private struct FacilitatorSummaryRow: View {
 
                 if showsSource || facilitator.dependability != nil {
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 6) {
+                        HStack(spacing: Space.s) {
                             sourceBadgeView
                             dependabilityBadgeView
                         }
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: Space.xs) {
                             sourceBadgeView
                             dependabilityBadgeView
                         }
@@ -754,24 +758,25 @@ struct VisitRowCard: View {
     var showPlaceName: Bool = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 8) {
-                VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .top, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     if showPlaceName, let place = visit.place {
                         Text(place.name)
-                            .font(.caption.weight(.semibold))
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(AccessTheme.primary)
                     }
                     Text(visit.title)
                         .font(.headline)
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(visit.visitedAt.formatted(date: .abbreviated, time: .omitted))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                 }
                 Spacer(minLength: 4)
-                HStack(spacing: 6) {
+                HStack(spacing: Space.s) {
                     if visit.isSampleData {
                         SampleDataBadge()
                             .lineLimit(1)
@@ -779,23 +784,23 @@ struct VisitRowCard: View {
                             .layoutPriority(1)
                     }
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .accessibilityHidden(true)
                 }
             }
 
-            AccessibilityAdaptiveStack(spacing: 10, horizontalAlignment: .leading, verticalAlignment: .center) {
+            AccessibilityAdaptiveStack(spacing: Space.m, horizontalAlignment: .leading, verticalAlignment: .center) {
                 Label(
                     visit.isMultiStageJourney ? "\(visit.encounters.count)-Stage Journey" : "Single Moment",
                     systemImage: visit.isMultiStageJourney ? "point.topleft.down.to.point.bottomright.curvepath.fill" : "bookmark.fill"
                 )
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(AccessTheme.secondaryText)
 
                 if visit.uncertainSupportCount > 0 {
                     Label("\(visit.uncertainSupportCount) uncertain support", systemImage: "exclamationmark.bubble.fill")
-                        .font(.caption.weight(.semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(AccessTheme.uncertain)
                 }
             }

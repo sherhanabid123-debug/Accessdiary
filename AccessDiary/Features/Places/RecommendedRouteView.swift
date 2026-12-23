@@ -17,16 +17,16 @@ struct RecommendedRouteView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 Text("Most dependable way so far")
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
 
-                AccessibilityAdaptiveStack(spacing: 8) {
+                AccessibilityAdaptiveStack(spacing: Space.s) {
                     Text("\(route.isSample ? "From the sample visit on" : "From your visit on") \(route.visitedAt.formatted(date: .abbreviated, time: .omitted))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                     if route.isSample {
                         SampleDataBadge()
@@ -47,8 +47,8 @@ struct RecommendedRouteView: View {
 
                 if !route.mobilityAidSummary.isEmpty {
                     Text("Recorded with: \(route.mobilityAidSummary)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -85,7 +85,7 @@ private struct RouteStageRow: View {
     let total: Int
 
     @ScaledMetric(relativeTo: .subheadline) private var markerSize: CGFloat = 32
-    @ScaledMetric(relativeTo: .caption) private var detailIconWidth: CGFloat = 16
+    @ScaledMetric(relativeTo: .footnote) private var detailIconWidth: CGFloat = 16
 
     /// Says what is known when no helper was recorded, so a gap is never mistaken for a safe stage.
     private var missingHelperText: String? {
@@ -98,25 +98,25 @@ private struct RouteStageRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: Space.m) {
             Image(systemName: stage.stage.symbolName)
-                .font(.caption.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(AccessTheme.primary)
                 .frame(width: markerSize, height: markerSize)
                 .background(AccessTheme.primarySoft, in: Circle())
 
-            VStack(alignment: .leading, spacing: 6) {
-                VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: Space.xxs) {
                     Text(stage.stage.displayName)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
                     Text(stage.activity)
                         .font(.subheadline.weight(.semibold))
                 }
                 .fixedSize(horizontal: false, vertical: true)
 
                 ForEach(stage.helpers) { helper in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: Space.xs) {
                         detail(helper.label, symbol: "hand.thumbsup.fill", color: AccessTheme.facilitator)
                         if helper.dependability != .predictable {
                             CompactDependabilityPill(dependability: helper.dependability)
@@ -134,7 +134,7 @@ private struct RouteStageRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, position == total ? 0 : 18)
+            .padding(.bottom, position == total ? 0 : Space.l)
         }
         .background(alignment: .topLeading) {
             if position < total {
@@ -150,7 +150,7 @@ private struct RouteStageRow: View {
     }
 
     private func detail(_ text: String, symbol: String, color: Color) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Image(systemName: symbol)
                 .foregroundStyle(color)
                 .frame(width: detailIconWidth)
@@ -158,7 +158,7 @@ private struct RouteStageRow: View {
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.caption)
+        .font(.footnote)
     }
 
     private var spokenSummary: String {
@@ -177,7 +177,7 @@ struct OtherRoutesView: View {
     let visits: [Visit]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
@@ -189,28 +189,28 @@ struct OtherRoutesView: View {
                     } label: {
                         row(option)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(CardButtonStyle())
                 }
             }
         }
     }
 
     private func row(_ option: RouteOption) -> some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: Space.xs) {
                 Text(option.title)
                     .font(.subheadline)
                 Text("\(option.visitedAt.formatted(date: .abbreviated, time: .omitted)) • \(Self.note(for: option.weakestSupport))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(AccessTheme.secondaryText)
                 .accessibilityHidden(true)
         }
         .frame(minHeight: 48)
