@@ -113,8 +113,11 @@ struct PlaceDetailView: View {
         .accessCard()
     }
 
+    /// Leads with the most dependable recorded journey. Places without one keep the summary of observations.
     private var beforeYouGoCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        let selection = RouteEngine.selectRoute(for: place)
+
+        return VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Before You Go", systemImage: "checklist")
                     .font(.title3.bold())
@@ -128,211 +131,258 @@ struct PlaceDetailView: View {
                 }
             }
 
-            // Historical vs current verification disclaimer
-            HStack(alignment: .top, spacing: 8) {
-                Image(systemName: "clock.arrow.circlepath")
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 1)
-                    .accessibilityHidden(true)
+            if let selection, let route = selection.recommended {
+                RecommendedRouteView(
+                    route: route,
+                    reason: selection.reason,
+                    visit: visits.first { $0.id == route.id }
+                )
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(brief.verificationDisclaimer)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                verificationNote
+
+                if !selection.alternatives.isEmpty {
+                    OtherRoutesView(title: "Other visits", options: selection.alternatives, visits: visits)
+                }
+
+                remindersSection
+                moreDetailsSection(leadsWithRoute: true)
+            } else {
+                verificationNote
+
+                if let selection {
+                    Label(selection.reason, systemImage: "info.circle")
+                        .font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
-
-                    if brief.hasSampleObservations {
-                        Text("Observations marked Sample are included for demonstration and are not personally verified.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
-            }
-            .padding(10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .accessibilityElement(children: .combine)
 
-            // 1. May not be there (uncertain + variable support, each shown once)
-            if !mayNotBeThereWarnings.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Label("May not be there", systemImage: "exclamationmark.bubble.fill")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(AccessTheme.uncertain)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    ForEach(mayNotBeThereWarnings) { warning in
-                        MayNotBeThereRow(
-                            warning: warning,
-                            showSourceBadge: brief.hasSampleObservations,
-                            showPersonalBadge: brief.hasMixedSources
-                        )
-                    }
-                }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-
-            // 2. Watch out for (barriers)
-            if !brief.recurringBarriers.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Watch out for")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AccessTheme.barrier)
-
-                    ForEach(brief.recurringBarriers) { barrier in
-                        BarrierSummaryRow(
-                            barrier: barrier,
-                            showSourceBadge: brief.hasSampleObservations,
-                            showPersonalBadge: brief.hasMixedSources,
-                            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
-                        )
-                    }
-                }
-            }
-
-            // 3. What worked before (predictable/remaining facilitators, no duplicates)
-            if !predictableFacilitators.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("What worked before")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AccessTheme.facilitator)
-
-                    ForEach(predictableFacilitators) { fac in
-                        FacilitatorSummaryRow(
-                            facilitator: fac,
-                            showSourceBadge: brief.hasSampleObservations,
-                            showPersonalBadge: brief.hasMixedSources
-                        )
-                    }
-                }
-            }
-
-            // 4. My reminders (user-authored reminders)
-            if !userAuthoredReminders.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("My reminders")
-                        .font(.subheadline.weight(.semibold))
-
-                    ForEach(userAuthoredReminders) { reminder in
-                        HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "bookmark.fill")
-                                .font(.caption)
-                                .foregroundStyle(AccessTheme.primary)
-                                .frame(minWidth: rowIconWidth, alignment: .center)
-                                .padding(.top, 3)
-                                .accessibilityHidden(true)
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(reminder.text)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.primary)
-                                    .lineSpacing(1.5)
-                                    .fixedSize(horizontal: false, vertical: true)
-
-                                if brief.hasSampleObservations {
-                                    ObservationSourceBadge(
-                                        source: reminder.source,
-                                        showPersonalBadge: brief.hasMixedSources
-                                    )
-                                }
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-            }
-
-            // 5. More details (generated checklist items + last visit summary)
-            if hasMoreDetailsContent {
-                Divider()
-
-                DisclosureGroup(
-                    isExpanded: Binding(
-                        get: { showMoreDetails },
-                        set: { newValue in
-                            if reduceMotion {
-                                showMoreDetails = newValue
-                            } else {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    showMoreDetails = newValue
-                                }
-                            }
-                        }
-                    )
-                ) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let latestOutcome = brief.latestOutcomeDescription {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Latest Visit Summary")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                Text(latestOutcome)
-                                    .font(.caption)
-                                    .foregroundStyle(.primary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-
-                        if !generatedReminders.isEmpty {
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("Generated Preparation Checklist")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-
-                                ForEach(generatedReminders) { reminder in
-                                    HStack(alignment: .top, spacing: 8) {
-                                        Image(systemName: "checkmark.circle")
-                                            .font(.caption)
-                                            .foregroundStyle(AccessTheme.primary)
-                                            .padding(.top, 2)
-                                            .accessibilityHidden(true)
-
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(reminder.text)
-                                                .font(.caption)
-                                                .foregroundStyle(.primary)
-                                                .lineSpacing(1.5)
-                                                .fixedSize(horizontal: false, vertical: true)
-
-                                            if brief.hasSampleObservations {
-                                                ObservationSourceBadge(
-                                                    source: reminder.source,
-                                                    showPersonalBadge: brief.hasMixedSources
-                                                )
-                                            }
-                                        }
-                                    }
-                                    .accessibilityElement(children: .combine)
-                                }
-                            }
-                        } else if brief.sourcedReminders.isEmpty && !brief.prepChecklist.isEmpty {
-                            VStack(alignment: .leading, spacing: 6) {
-                                ForEach(brief.prepChecklist, id: \.self) { item in
-                                    Label(item, systemImage: "checkmark.circle")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.top, 8)
-                } label: {
-                    Text("More details")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AccessTheme.primary)
-                        .frame(minHeight: 44, alignment: .leading)
-                }
-                .accessibilityLabel("More details")
-                .accessibilityValue(showMoreDetails ? "Expanded" : "Collapsed")
-                .accessibilityHint("Shows generated preparation checklist and latest visit summary.")
+                observationSections
+                remindersSection
+                moreDetailsSection(leadsWithRoute: false)
             }
         }
         .accessCard()
+    }
+
+    private var verificationNote: some View {
+        // Historical vs current verification disclaimer
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "clock.arrow.circlepath")
+                .foregroundStyle(.secondary)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(brief.verificationDisclaimer)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if brief.hasSampleObservations {
+                    Text("Observations marked Sample are included for demonstration and are not personally verified.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private var observationSections: some View {
+        // 1. May not be there (uncertain + variable support, each shown once)
+        if !mayNotBeThereWarnings.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("May not be there", systemImage: "exclamationmark.bubble.fill")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(AccessTheme.uncertain)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                ForEach(mayNotBeThereWarnings) { warning in
+                    MayNotBeThereRow(
+                        warning: warning,
+                        showSourceBadge: brief.hasSampleObservations,
+                        showPersonalBadge: brief.hasMixedSources
+                    )
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+
+        // 2. Watch out for (barriers)
+        if !brief.recurringBarriers.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Watch out for")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AccessTheme.barrier)
+
+                ForEach(brief.recurringBarriers) { barrier in
+                    BarrierSummaryRow(
+                        barrier: barrier,
+                        showSourceBadge: brief.hasSampleObservations,
+                        showPersonalBadge: brief.hasMixedSources,
+                        isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+                    )
+                }
+            }
+        }
+
+        // 3. What worked before (predictable/remaining facilitators, no duplicates)
+        if !predictableFacilitators.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("What worked before")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AccessTheme.facilitator)
+
+                ForEach(predictableFacilitators) { fac in
+                    FacilitatorSummaryRow(
+                        facilitator: fac,
+                        showSourceBadge: brief.hasSampleObservations,
+                        showPersonalBadge: brief.hasMixedSources
+                    )
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var remindersSection: some View {
+        // 4. My reminders (user-authored reminders)
+        if !userAuthoredReminders.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("My reminders")
+                    .font(.subheadline.weight(.semibold))
+
+                ForEach(userAuthoredReminders) { reminder in
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "bookmark.fill")
+                            .font(.caption)
+                            .foregroundStyle(AccessTheme.primary)
+                            .frame(minWidth: rowIconWidth, alignment: .center)
+                            .padding(.top, 3)
+                            .accessibilityHidden(true)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(reminder.text)
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .lineSpacing(1.5)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            if brief.hasSampleObservations {
+                                ObservationSourceBadge(
+                                    source: reminder.source,
+                                    showPersonalBadge: brief.hasMixedSources
+                                )
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func moreDetailsSection(leadsWithRoute: Bool) -> some View {
+        // 5. More details (generated checklist items + last visit summary)
+        if leadsWithRoute || hasMoreDetailsContent {
+            Divider()
+
+            DisclosureGroup(
+                isExpanded: Binding(
+                    get: { showMoreDetails },
+                    set: { newValue in
+                        if reduceMotion {
+                            showMoreDetails = newValue
+                        } else {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                showMoreDetails = newValue
+                            }
+                        }
+                    }
+                )
+            ) {
+                VStack(alignment: .leading, spacing: 14) {
+                    if leadsWithRoute {
+                        observationSections
+                    }
+
+                    if let latestOutcome = brief.latestOutcomeDescription {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Latest Visit Summary")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Text(latestOutcome)
+                                .font(.caption)
+                                .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+
+                    if !generatedReminders.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Generated Preparation Checklist")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+
+                            ForEach(generatedReminders) { reminder in
+                                HStack(alignment: .top, spacing: 8) {
+                                    Image(systemName: "checkmark.circle")
+                                        .font(.caption)
+                                        .foregroundStyle(AccessTheme.primary)
+                                        .padding(.top, 2)
+                                        .accessibilityHidden(true)
+
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(reminder.text)
+                                            .font(.caption)
+                                            .foregroundStyle(.primary)
+                                            .lineSpacing(1.5)
+                                            .fixedSize(horizontal: false, vertical: true)
+
+                                        if brief.hasSampleObservations {
+                                            ObservationSourceBadge(
+                                                source: reminder.source,
+                                                showPersonalBadge: brief.hasMixedSources
+                                            )
+                                        }
+                                    }
+                                }
+                                .accessibilityElement(children: .combine)
+                            }
+                        }
+                    } else if brief.sourcedReminders.isEmpty && !brief.prepChecklist.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(brief.prepChecklist, id: \.self) { item in
+                                Label(item, systemImage: "checkmark.circle")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                }
+                .padding(.top, 8)
+            } label: {
+                Text("More details")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AccessTheme.primary)
+                    .frame(minHeight: 44, alignment: .leading)
+                    // On the label only: on the group, it would replace the text of everything inside for VoiceOver.
+                    .accessibilityHint(
+                        leadsWithRoute
+                            ? "Shows everything recorded across your visits here."
+                            : "Shows generated preparation checklist and latest visit summary."
+                    )
+            }
+        }
     }
 
     private var actionButtonsRow: some View {
@@ -446,7 +496,7 @@ private struct MayNotBeThereRow: View {
     }
 }
 
-private struct PlaceDetailBadgePill: View {
+struct PlaceDetailBadgePill: View {
     let title: String
     let symbolName: String
     let foregroundColor: Color
@@ -512,7 +562,7 @@ private struct ObservationSourceBadge: View {
     }
 }
 
-private struct CompactDependabilityPill: View {
+struct CompactDependabilityPill: View {
     let dependability: SupportDependability
 
     private var tint: Color {

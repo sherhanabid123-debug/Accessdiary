@@ -27,6 +27,7 @@
 		BB54B910DCD39AC0E5DAA35A /* AccessDiaryAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F0729970DD4C57CA2184668 /* AccessDiaryAppTests.swift */; };
 		C2499436B41B591410CDC002 /* OutcomeBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02D77D86ADFFB60EA4903D4 /* OutcomeBadge.swift */; };
 		C910939DF3289BA28F2A1FE5 /* SampleDataBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B414901872B689C4D975C1A /* SampleDataBanner.swift */; };
+		D43D4A014AB6FBB0B9694B26 /* RecommendedRouteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22310C2F974226F675065275 /* RecommendedRouteView.swift */; };
 		D631DE15235CE957C9619154 /* AppPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CE5736E4D06BC64D5A33CC0 /* AppPreferences.swift */; };
 		D7245698C42B60F36CE4A770 /* HapticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A650C1F5E3379087005AECAB /* HapticsService.swift */; };
 		D7BFD16E9399665BA3E63552 /* ConsultationPDFExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D734AD608196BEE89F050A7 /* ConsultationPDFExporter.swift */; };
@@ -46,9 +47,11 @@
 /* Begin PBXFileReference section */
 		0F0729970DD4C57CA2184668 /* AccessDiaryAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessDiaryAppTests.swift; sourceTree = "<group>"; };
 		1D734AD608196BEE89F050A7 /* ConsultationPDFExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsultationPDFExporter.swift; sourceTree = "<group>"; };
+		22310C2F974226F675065275 /* RecommendedRouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecommendedRouteView.swift; sourceTree = "<group>"; };
 		267A91CB10F660B41B46502B /* GoalsPatternsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsPatternsTabView.swift; sourceTree = "<group>"; };
 		2B414901872B689C4D975C1A /* SampleDataBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleDataBanner.swift; sourceTree = "<group>"; };
 		39FAD981C12C244B2307812F /* AccessDiary.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AccessDiary.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3C9CCC6B4C41B276DE7DBCBB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		456278207B5E33530C5A8327 /* AccessDiaryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessDiaryApp.swift; sourceTree = "<group>"; };
 		4E5BD7934901F73186F21FF8 /* VisitComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitComparisonView.swift; sourceTree = "<group>"; };
 		5A07E64DD60399235275D10C /* ImageProcessingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageProcessingService.swift; sourceTree = "<group>"; };
@@ -104,6 +107,7 @@
 			children = (
 				6EFD610D98BAF0117F7BFB39 /* PlaceDetailView.swift */,
 				F17B7D35F61C0EE087FC0D23 /* PlacesTabView.swift */,
+				22310C2F974226F675065275 /* RecommendedRouteView.swift */,
 			);
 			path = Places;
 			sourceTree = "<group>";
@@ -136,6 +140,7 @@
 		7AA244BA8E967B46627FD8C0 /* AccessDiary */ = {
 			isa = PBXGroup;
 			children = (
+				3C9CCC6B4C41B276DE7DBCBB /* Info.plist */,
 				FD703D53961004D25223C979 /* App */,
 				EA9A6E4289F30B6905F7D3A6 /* DesignSystem */,
 				8EF17791A45290E7867183BA /* Features */,
@@ -367,6 +372,7 @@
 				C2499436B41B591410CDC002 /* OutcomeBadge.swift in Sources */,
 				8C41E663DD9F6DC5D68D9473 /* PlaceDetailView.swift in Sources */,
 				9E1BC629D9494CEA445D3F03 /* PlacesTabView.swift in Sources */,
+				D43D4A014AB6FBB0B9694B26 /* RecommendedRouteView.swift in Sources */,
 				9D55C8F5B4CE32CA363DD94F /* RecordExperienceSheet.swift in Sources */,
 				05053981A9CD31A070EA5E48 /* RehabPrivacyTabView.swift in Sources */,
 				C910939DF3289BA28F2A1FE5 /* SampleDataBanner.swift in Sources */,
