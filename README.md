@@ -20,7 +20,7 @@ Even when a person completes an activity in the community, that success does not
 
 - **Dual-Mode Capture:** Low-friction **Quick Moment** logging or connected **Multi-Stage Journey** recording (`Parking → Approach Pathway → Entrance → Interior → Activity Area → Rest Area → Exit`), with preset ICF-informed environmental barriers/facilitators and supporting photos.
 - **Support Dependency & Uncertainty:** Distinguishes `Predictable` fixed features or personal equipment from `Variable` shared features (like benches) and `Uncertain` human assistance (like a security guard or passerby).
-- **Before You Go Preparation Brief:** Synthesizes past observations for saved places into clear preparation reminders while explicitly distinguishing historical records from unverified current conditions.
+- **Before You Go:** Leads with the most dependable journey already recorded at a place, stop by stop, and explains why it was chosen. It then lists reminders and past observations, and makes clear that current conditions are unverified.
 - **Journey Replay:** Step-by-step replay of multi-stage visits with stage pills, Previous/Next controls, photo descriptions, and Reduced Motion support.
 - **Context-Preserving Visit Comparison:** Contrasts repeated visits to the same place while preserving mobility equipment, energy context, and surrounding notes—without making unsupported medical claims.
 - **Functional Goals & Explainable Patterns:** Personal participation goals linked to places and transparent count-backed insights (including Swift Charts frequency breakdowns).
@@ -29,9 +29,16 @@ Even when a person completes an activity in the community, that success does not
 
 ---
 
+## Project Guide
+
+- [AGENTS.md](AGENTS.md): how the project works, rules for changes, and the current plan. Start here if you are an AI assistant or new to the code.
+- [CHANGELOG.md](CHANGELOG.md): what changed, why, and what was tested.
+
+---
+
 ## Project Structure
 
-- `Packages/AccessDiaryCore/` — Portable Swift 6 + SwiftData models, deterministic domain engines (`PreparationEngine`, `VisitComparisonEngine`, `InsightsEngine`, `ConsultationSummaryFormatter`, `SampleDataSeeder`), and Swift Testing unit tests.
+- `Packages/AccessDiaryCore/` — Portable Swift 6 + SwiftData models, deterministic domain engines (`RouteEngine`, `PreparationEngine`, `VisitComparisonEngine`, `InsightsEngine`, `ConsultationSummaryFormatter`, `SampleDataSeeder`), and Swift Testing unit tests.
 - `AccessDiary/` — Native iOS SwiftUI application, accessible design system, PDF exporter, image downsampling, and feature views.
 - `AccessDiaryTests/` — iOS test target.
 - `project.yml` — XcodeGen specification for `AccessDiary.xcodeproj`.

@@ -1,0 +1,117 @@
+# AccessDiary: guide for AI assistants and contributors
+
+Read this first. It describes how the project works now, the rules for changing it, and what comes next.
+[CHANGELOG.md](CHANGELOG.md) records what changed and why. The code is the final authority if they disagree.
+
+## What the app is
+
+An offline iPhone app where a person with a disability records what blocked or helped them at a place, so they know what to expect when they go back. The main idea:
+
+> It remembers what worked for you, and tells you whether you can count on it again.
+
+It is being built for the Apple Swift Student Challenge 2027.
+
+## Rules for every change
+
+1. **Work on one area at a time.** No unrelated refactors, renames or restyling.
+2. **Never lose user data.** Existing records must keep opening. Discuss any SwiftData model change first.
+3. **Stay offline.** No accounts, network calls, analytics or third-party packages.
+4. **Don't overclaim.** The app describes past visits. It never says a place is safe, accessible or unchanged, and gives no medical conclusions.
+5. **Treat missing details as unknown,** never as good news.
+6. **Keep sample and personal records distinguishable** everywhere, including exports.
+7. **Look Apple-native:** system blue, system type, four tabs. Use the tokens in `AccessTheme`.
+8. **Accessibility is part of done:** VoiceOver labels, Dynamic Type up to accessibility sizes, dark mode, Reduce Motion, 44pt targets, and never colour alone.
+9. **Test before saying it works,** and say plainly what was not tested.
+10. **Log AI help.** The competition requires all AI use to be disclosed. End each work session with a summary the owner can add to their AI-use log.
+11. **Leave submission answers to the owner.** Don't draft the competition's written responses.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `Packages/AccessDiaryCore/` | Models and decision logic, with no UI. Unit tested. |
+| `AccessDiary/App/` | App entry, startup, tabs, preferences |
+| `AccessDiary/Features/` | One folder per screen area |
+| `AccessDiary/DesignSystem/` | Colours, cards, badges |
+| `AccessDiary/Services/` | PDF export, image resizing, haptics |
+| `AccessDiaryTests/` | App-level tests |
+| `project.yml` | XcodeGen source for `AccessDiary.xcodeproj` |
+
+**Data model:** `Place` → `Visit` → `Encounter` (one stage or moment) → `EnvironmentFactor` (barrier or facilitator) and `PhotoEvidence`. `FunctionalGoal` can link to a place.
+
+**Support dependability:** `predictable` (a fixed ramp), `variable` (a chair that may be taken), `uncertain` (a guard who may not be there).
+
+## Decision logic
+
+| Type | Job |
+| --- | --- |
+| `RouteEngine` | Picks the most dependable recorded journey at a place and says why |
+| `PreparationEngine` | Summarises all observations at a place |
+| `VisitComparisonEngine` | Compares visits |
+| `InsightsEngine` | Counts recurring patterns |
+| `ConsultationSummaryFormatter` | Builds the shareable report |
+| `SampleDataSeeder` | Adds and removes the bundled sample story |
+
+### How `RouteEngine` decides
+
+A stage is as dependable as the **least** dependable thing that helped. Help from an unrecorded person counts as uncertain.
+
+A journey with a stage that couldn't be completed is never recommended. The others are compared in this order, and the first difference decides:
+
+1. Includes the entrance
+2. Fewest stages with uncertain support
+3. Fewest stages where what helped wasn't recorded
+4. Fewest stages with variable support
+5. Most complete record
+6. Fewest barriers
+7. Most recent
+
+Keep these guarantees:
+
+- A route is always one real visit. Never combine stages from different visits.
+- A stage missing from one visit is assumed to be as hard as its worst record on another.
+- Personal journeys replace sample ones. They are never ranked together.
+- With no multi-stage journey, `selectRoute` returns `nil` and the screen shows the general summary.
+
+**Open question for the owner:** uncertain help currently outweighs any number of barriers. They may decide it should depend on how hard the barriers are, which the app doesn't record yet. Don't change this without asking.
+
+## Behaviour that is easy to break
+
+- **Launch:** `Info.plist` sets the launch screen, and `LaunchLoadingView` copies it exactly. Change both together. Keep `INFOPLIST_FILE` in `project.yml`.
+- **Editing a visit** updates existing records through `RecordExperienceSheet.apply`. Don't delete and recreate them.
+- **Deleting a visit:** `JourneyReplayView` must not read the visit afterwards; `isDeleted` guards this.
+- **`DisclosureGroup` accessibility:** put labels and hints on its label view. On the group itself they replace the text of everything inside.
+- **PDF colours are fixed,** because system label colours turn white in dark mode.
+- **A generated PDF is cleared** when any export option changes.
+- **Sample dates** are calculated so weekdays match the sample notes.
+
+## Build and test
+
+After adding, moving or removing source files, run `xcodegen generate`. Change build settings in `project.yml`, not only in Xcode.
+
+```zsh
+# Core logic, from the project folder
+(cd Packages/AccessDiaryCore && swift test)
+
+# App tests: replace the name with an installed simulator
+xcodebuild test -project AccessDiary.xcodeproj -scheme AccessDiary -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+```
+
+Don't delete the app from a real iPhone to reset it: that erases the owner's records.
+
+## Status and plan
+
+| Step | Status |
+| --- | --- |
+| 1. Trustworthy exports, editable visits | Done |
+| 2. Route logic | Done |
+| 3a. Route-first Before You Go | Done, awaiting the owner's review |
+| 3b. Journey Replay as a path, stop by stop | Next |
+| 3c. Compare Visits side by side, stop by stop | Not started |
+| 4. Shorter Quick Moment, camera, delete a place | Not started |
+| 5. Guided three-minute story, app icon | Not started |
+| 6. VoiceOver, offline and real-iPhone testing, tester feedback | Not started |
+
+**Known issues:** tall photos stretch in the PDF; new stages left blank are dropped on save without a message; Erase All leaves old PDFs in temporary storage; photos come only from the library.
+
+Update this table, the changelog and the open question whenever a step is finished.
