@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		05053981A9CD31A070EA5E48 /* RehabPrivacyTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A860B2A44308F58E9C6598 /* RehabPrivacyTabView.swift */; };
+		083D9D686B90A30F7CB657BA /* JourneyPathView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96AB940DB3CAA3E7BEB9F04F /* JourneyPathView.swift */; };
 		0D9E67E3A9B1FB558C02FE0B /* JournalTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDAD46FB10A94E50225A8B18 /* JournalTabView.swift */; };
 		1443B84C4D3CFC26E1D046D7 /* AccessDiaryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 456278207B5E33530C5A8327 /* AccessDiaryApp.swift */; };
 		2C5E3D56CB05BBF4DD03FBFA /* VisitComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E5BD7934901F73186F21FF8 /* VisitComparisonView.swift */; };
@@ -60,6 +61,7 @@
 		82A32CAE66FFEA0E665BB099 /* FactorChipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FactorChipView.swift; sourceTree = "<group>"; };
 		89735CB9604B4629BFE773AC /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
 		91879DFE403F5913D2334FC9 /* JourneyReplayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyReplayView.swift; sourceTree = "<group>"; };
+		96AB940DB3CAA3E7BEB9F04F /* JourneyPathView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyPathView.swift; sourceTree = "<group>"; };
 		9CE5736E4D06BC64D5A33CC0 /* AppPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPreferences.swift; sourceTree = "<group>"; };
 		A01D0E1CA30B011D24B42A32 /* DependabilityBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DependabilityBadge.swift; sourceTree = "<group>"; };
 		A650C1F5E3379087005AECAB /* HapticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticsService.swift; sourceTree = "<group>"; };
@@ -194,6 +196,7 @@
 		D3827FD45BE2E1A922C726C3 /* JourneyReplay */ = {
 			isa = PBXGroup;
 			children = (
+				96AB940DB3CAA3E7BEB9F04F /* JourneyPathView.swift */,
 				91879DFE403F5913D2334FC9 /* JourneyReplayView.swift */,
 			);
 			path = JourneyReplay;
@@ -367,6 +370,7 @@
 				D7245698C42B60F36CE4A770 /* HapticsService.swift in Sources */,
 				DE129F4E4A5F46B36B16AE1A /* ImageProcessingService.swift in Sources */,
 				0D9E67E3A9B1FB558C02FE0B /* JournalTabView.swift in Sources */,
+				083D9D686B90A30F7CB657BA /* JourneyPathView.swift in Sources */,
 				80A3D947F6E77762080E7DE2 /* JourneyReplayView.swift in Sources */,
 				57F3AEA23504397D05278115 /* MainTabView.swift in Sources */,
 				C2499436B41B591410CDC002 /* OutcomeBadge.swift in Sources */,

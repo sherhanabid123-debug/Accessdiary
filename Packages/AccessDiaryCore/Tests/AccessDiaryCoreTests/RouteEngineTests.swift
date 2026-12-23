@@ -205,4 +205,32 @@ struct RouteEngineTests {
         #expect(RouteEngine.selectRoute(from: visits.reversed()) == expected)
         #expect(RouteEngine.selectRoute(from: [visits[1], visits[2], visits[0]]) == expected)
     }
+
+    // MARK: - Gaps in the record
+
+    @Test("An unnamed helper is still reported when something else was recorded")
+    func unnamedHelperIsAGap() throws {
+        let journey = visit("Ramp and a stranger", [
+            Step(stage: .parking, outcome: .completedIndependently),
+            Step(stage: .entrance, outcome: .completedWithHumanSupport, helpers: [.predictable]),
+            Step(stage: .interior),
+            Step(stage: .exit, helpers: [.predictable])
+        ])
+        let route = try #require(RouteEngine.selectRoute(from: [journey])?.recommended)
+
+        #expect(route.stages.map(\.gap) == [nil, .person, .everything, nil])
+        #expect(route.stages[1].support == .uncertain)
+    }
+
+    @Test("A named helper is not a gap, and neither is a stage that couldn't be completed")
+    func completeRecordsHaveNoGap() {
+        let helped = Encounter(activityAttempted: "Enter", outcome: .completedWithHumanSupport)
+        helped.factors = [
+            EnvironmentFactor(kind: .facilitator, domain: .humanSupport, label: "Guard", dependability: .uncertain)
+        ]
+        let blocked = Encounter(activityAttempted: "Enter", outcome: .didNotComplete)
+
+        #expect(RouteEngine.supportGap(for: helped) == nil)
+        #expect(RouteEngine.supportGap(for: blocked) == nil)
+    }
 }

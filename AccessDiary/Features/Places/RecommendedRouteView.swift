@@ -87,14 +87,9 @@ private struct RouteStageRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var markerSize: CGFloat = 32
     @ScaledMetric(relativeTo: .footnote) private var detailIconWidth: CGFloat = 16
 
-    /// Says what is known when no helper was recorded, so a gap is never mistaken for a safe stage.
+    /// Says what the record leaves out, so a gap is never mistaken for a safe stage.
     private var missingHelperText: String? {
-        guard stage.helpers.isEmpty else { return nil }
-        switch stage.support {
-        case .independent: return "Done independently"
-        case .uncertain: return "Someone helped, but who wasn't recorded"
-        default: return "What helped wasn't recorded"
-        }
+        stage.gap?.message ?? (stage.support == .independent ? "Done independently" : nil)
     }
 
     var body: some View {

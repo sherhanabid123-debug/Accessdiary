@@ -11,19 +11,15 @@ struct JourneyReplayView: View {
     let visit: Visit
 
     @State private var selectedStageIndex: Int = 0
-    @State private var showOverviewList: Bool = false
+    @State private var showsAllStages = false
     @State private var showingEditSheet = false
     @State private var showingDeleteConfirmation = false
     @State private var isDeleted = false
     @State private var deleteErrorMessage: String?
+    @AccessibilityFocusState private var focusedStage: UUID?
 
     private var encounters: [Encounter] {
         visit.orderedEncounters
-    }
-
-    private var activeEncounter: Encounter? {
-        guard encounters.indices.contains(selectedStageIndex) else { return encounters.first }
-        return encounters[selectedStageIndex]
     }
 
     var body: some View {
@@ -37,32 +33,32 @@ struct JourneyReplayView: View {
     }
 
     private var visitContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
-                visitHeaderCard
+        ScrollViewReader { scroller in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    visitHeaderCard
 
-                if encounters.isEmpty {
-                    ContentUnavailableView(
-                        "No Stages Recorded",
-                        systemImage: "bookmark.slash",
-                        description: Text("This visit does not have any activity moments yet.")
-                    )
-                } else {
-                    if visit.isMultiStageJourney {
-                        replayControlsHeader
-                    }
-
-                    if showOverviewList && visit.isMultiStageJourney {
-                        allStagesOverview
-                    } else if let encounter = activeEncounter {
-                        stageDetailCard(encounter, index: selectedStageIndex, total: encounters.count)
-                        if visit.isMultiStageJourney {
-                            previousNextControls
-                        }
+                    if encounters.isEmpty {
+                        ContentUnavailableView(
+                            "No Stages Recorded",
+                            systemImage: "bookmark.slash",
+                            description: Text("This visit does not have any activity moments yet.")
+                        )
+                    } else if visit.isMultiStageJourney {
+                        journeyPath(scroller)
+                    } else if let encounter = encounters.first {
+                        singleMomentCard(encounter)
                     }
                 }
+                .padding([.horizontal, .bottom], Space.l)
             }
-            .padding()
+            // A margin rather than padding, so an opened stage also stops clear of the title bar.
+            .contentMargins(.top, Space.l, for: .scrollContent)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if visit.isMultiStageJourney && !showsAllStages {
+                    stepControls(scroller)
+                }
+            }
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle(visit.isMultiStageJourney ? "Journey Replay" : "Experience Record")
@@ -168,208 +164,104 @@ struct JourneyReplayView: View {
         .accessCard()
     }
 
-    private var replayControlsHeader: some View {
+    private func journeyPath(_ scroller: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack {
+            AccessibilityAdaptiveStack(spacing: Space.s) {
                 Text("Journey Stages (\(encounters.count))")
                     .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button(showOverviewList ? "Step-by-Step" : "View All") {
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(showsAllStages ? "One at a Time" : "Open All") {
                     withAnimation(reduceMotion ? nil : AccessTheme.motion) {
-                        showOverviewList.toggle()
+                        showsAllStages.toggle()
                     }
                 }
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
+                .accessibilityHint(showsAllStages ? "Opens one stage at a time." : "Shows the details of every stage.")
             }
 
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Space.s) {
-                    ForEach(Array(encounters.enumerated()), id: \.element.id) { idx, enc in
-                        let isSelected = idx == selectedStageIndex && !showOverviewList
-                        Button {
-                            HapticsService.tap(enabled: preferences.hapticsEnabled)
-                            withAnimation(reduceMotion ? nil : AccessTheme.motion) {
-                                selectedStageIndex = idx
-                                showOverviewList = false
-                            }
-                        } label: {
-                            HStack(spacing: Space.s) {
-                                Text("\(idx + 1).")
-                                    .fontWeight(.bold)
-                                Image(systemName: enc.journeyStage.symbolName)
-                                Text(enc.journeyStage.displayName)
-                            }
-                            .font(.footnote.weight(.semibold))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .foregroundStyle(isSelected ? .white : .primary)
-                            .background(
-                                isSelected ? AccessTheme.primary : Color(.secondarySystemGroupedBackground),
-                                in: Capsule()
-                            )
-                            .overlay(
-                                Capsule().strokeBorder(Color(.separator).opacity(0.35), lineWidth: isSelected ? 0 : 1)
-                            )
-                        }
-                        .frame(minHeight: 44)
-                        .accessibilityLabel("Stage \(idx + 1): \(enc.journeyStage.displayName)")
-                        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(encounters.enumerated()), id: \.element.id) { index, encounter in
+                    JourneyPathStage(
+                        encounter: encounter,
+                        position: index + 1,
+                        total: encounters.count,
+                        isOpen: showsAllStages || index == selectedStageIndex,
+                        isReached: showsAllStages || index < selectedStageIndex
+                    ) {
+                        open(index, scroller)
                     }
+                    .accessibilityFocused($focusedStage, equals: encounter.id)
+                    .id(encounter.id)
                 }
-                .padding(.vertical, Space.xxs)
             }
-            .scrollClipDisabled()
+            .accessCard()
         }
     }
 
-    @ViewBuilder
-    private func stageDetailCard(_ encounter: Encounter, index: Int, total: Int) -> some View {
-        VStack(alignment: .leading, spacing: Space.l) {
-            HStack {
-                Label(
-                    total > 1 ? "Stage \(index + 1) of \(total) • \(encounter.journeyStage.displayName)" : encounter.journeyStage.displayName,
-                    systemImage: encounter.journeyStage.symbolName
-                )
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AccessTheme.primary)
-                Spacer()
-            }
-
-            Text(encounter.activityAttempted)
-                .font(.title3.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-
-            OutcomeBadge(outcome: encounter.outcome)
-
-            if !encounter.barriers.isEmpty {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text("Barriers Encountered")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AccessTheme.barrier)
-                    ForEach(encounter.barriers) { factor in
-                        FactorChipView(
-                            kind: .barrier,
-                            label: factor.label,
-                            domain: factor.domain,
-                            dependability: nil
-                        )
-                    }
-                }
-            }
-
-            if !encounter.facilitators.isEmpty {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    Text("What Helped & Support Dependability")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AccessTheme.facilitator)
-                    ForEach(encounter.facilitators) { factor in
-                        FactorChipView(
-                            kind: .facilitator,
-                            label: factor.label,
-                            domain: factor.domain,
-                            dependability: factor.dependability
-                        )
-                    }
-                }
-            }
-
-            if !encounter.photos.isEmpty {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    Text("Environmental Photos")
-                        .font(.subheadline.weight(.semibold))
-                    ForEach(encounter.photos) { photo in
-                        if let uiImage = UIImage(data: photo.imageData) {
-                            VStack(alignment: .leading, spacing: Space.s) {
-                                Image(uiImage: uiImage)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .frame(maxWidth: .infinity, maxHeight: 220)
-                                    .clipShape(RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
-                                    .accessibilityLabel(
-                                        photo.accessibilityDescription.isEmpty
-                                        ? (photo.caption.isEmpty ? "Environmental photo" : photo.caption)
-                                        : photo.accessibilityDescription
-                                    )
-                                if !photo.caption.isEmpty {
-                                    Text(photo.caption)
-                                        .font(.footnote.weight(.medium))
-                                        .foregroundStyle(AccessTheme.secondaryText)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if !encounter.notes.isEmpty {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("Personal Notes")
-                        .font(.subheadline.weight(.semibold))
-                    Text(encounter.notes)
-                        .font(.body)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            if !encounter.futureConsideration.isEmpty {
-                HStack(alignment: .top, spacing: Space.m) {
-                    Image(systemName: "lightbulb.fill")
-                        .foregroundStyle(AccessTheme.uncertain)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Space.xxs) {
-                        Text("Remember for Next Time")
-                            .font(.footnote.weight(.bold))
-                            .foregroundStyle(AccessTheme.uncertain)
-                        Text(encounter.futureConsideration)
-                            .font(.subheadline)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(Space.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
-            }
+    private func open(_ index: Int, _ scroller: ScrollViewProxy) {
+        guard encounters.indices.contains(index) else { return }
+        let id = encounters[index].id
+        HapticsService.tap(enabled: preferences.hapticsEnabled)
+        withAnimation(reduceMotion ? nil : AccessTheme.motion) {
+            selectedStageIndex = index
+            scroller.scrollTo(id, anchor: .top)
         }
-        .accessCard()
+        focusedStage = id
     }
 
-    private var previousNextControls: some View {
-        AccessibilityAdaptiveStack(spacing: Space.m) {
+    /// Stays above the tab bar, so moving along the journey never needs scrolling to find the button.
+    private func stepControls(_ scroller: ScrollViewProxy) -> some View {
+        let next = selectedStageIndex + 1
+        let isAtEnd = next >= encounters.count
+        return HStack(spacing: Space.m) {
             Button {
-                HapticsService.tap(enabled: preferences.hapticsEnabled)
-                withAnimation(reduceMotion ? nil : AccessTheme.motion) {
-                    selectedStageIndex = max(0, selectedStageIndex - 1)
-                }
+                open(selectedStageIndex - 1, scroller)
             } label: {
-                Label("Previous Stage", systemImage: "chevron.left")
+                Image(systemName: "chevron.up")
                     .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: AccessTheme.minTouchTarget)
+                    .frame(minWidth: 32, minHeight: 36)
             }
             .buttonStyle(.bordered)
             .disabled(selectedStageIndex == 0)
+            .accessibilityLabel("Previous Stage")
 
             Button {
-                HapticsService.tap(enabled: preferences.hapticsEnabled)
-                withAnimation(reduceMotion ? nil : AccessTheme.motion) {
-                    selectedStageIndex = min(encounters.count - 1, selectedStageIndex + 1)
-                }
+                open(isAtEnd ? 0 : next, scroller)
             } label: {
-                Label("Next Stage", systemImage: "chevron.right")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: AccessTheme.minTouchTarget)
+                Label(
+                    isAtEnd ? "Start Again" : "Next: \(encounters[next].journeyStage.displayName)",
+                    systemImage: isAtEnd ? "arrow.counterclockwise" : "chevron.down"
+                )
+                .labelStyle(CompactLabelStyle())
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 36)
             }
             .buttonStyle(.borderedProminent)
-            .disabled(selectedStageIndex >= encounters.count - 1)
         }
+        .buttonBorderShape(.capsule)
+        // The bar covers the page, so it stops growing before it hides the stage being read.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
+        .background(Color(.systemGroupedBackground))
     }
 
-    private var allStagesOverview: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            ForEach(Array(encounters.enumerated()), id: \.element.id) { idx, enc in
-                stageDetailCard(enc, index: idx, total: encounters.count)
+    private func singleMomentCard(_ encounter: Encounter) -> some View {
+        VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Label(encounter.journeyStage.displayName, systemImage: encounter.journeyStage.symbolName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AccessTheme.primary)
+                Text(encounter.activityAttempted)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            EncounterDetailsView(encounter: encounter)
         }
+        .accessCard()
     }
 }

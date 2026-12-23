@@ -225,7 +225,8 @@ struct JournalTabView: View {
                 )
                 .accessCard()
             } else {
-                LazyVStack(spacing: Space.m) {
+                // Not lazy: a lazy stack left visible cards out of the VoiceOver order.
+                VStack(spacing: Space.m) {
                     ForEach(visits) { visit in
                         NavigationLink {
                             JourneyReplayView(visit: visit)

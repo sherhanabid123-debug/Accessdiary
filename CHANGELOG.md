@@ -4,6 +4,20 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Step 3b: Journey Replay as a path
+
+- A visit is now one vertical path. The current stage opens in place, and the others stay visible with their outcome, barriers and any weak point.
+- Next and Previous stay above the tab bar, and Next names the stage it leads to. Any stage can be tapped, and Open All shows everything.
+- With very large text, the marker moves above the text so the details get the full width.
+- If someone helped but wasn't named, Replay and Before You Go now say so. Before, a stage with another helper recorded, such as a ramp, showed only that helper.
+- Fixed a mistake from the interface polish: some visits in the Journal were visible but missing for VoiceOver.
+
+**Why:** stages were in a sideways strip and shown one at a time, so the journey couldn't be seen as a whole.
+
+**Files:** `JourneyPathView.swift` (new), `JourneyReplayView.swift`, `RouteEngine.swift`, `RecommendedRouteView.swift`, `JournalTabView.swift`
+
+**Checked:** 29 tests (2 new). In the simulator: all three sample journeys, light and dark mode, very large text, the text VoiceOver would speak, and creating, opening and deleting a personal single moment. **Not checked:** listening with VoiceOver, Reduce Motion, a real iPhone, photos in a stage, a stage that couldn't be completed, or a personal multi-stage visit.
+
 ### Temporary app icon
 
 - Added the owner's logo as the app icon while the app is being developed. It was only resized, to 1024 x 1024. To replace it, swap `AppIcon.png` in `AppIcon.appiconset`.

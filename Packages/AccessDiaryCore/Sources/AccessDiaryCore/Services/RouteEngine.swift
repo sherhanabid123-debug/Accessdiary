@@ -26,6 +26,14 @@ public enum RouteSupport: Int, CaseIterable, Sendable, Comparable {
     }
 }
 
+/// Help that is known to have happened but isn't fully described in the record.
+public enum SupportGap: Sendable, Equatable {
+    /// Someone helped, but no person was added.
+    case person
+    /// Something helped, but nothing was added.
+    case everything
+}
+
 public struct RouteHelper: Identifiable, Sendable, Equatable {
     public let id: UUID
     public let label: String
@@ -39,6 +47,7 @@ public struct RouteStage: Identifiable, Sendable, Equatable {
     public let support: RouteSupport
     public let helpers: [RouteHelper]
     public let barriers: [String]
+    public let gap: SupportGap?
 }
 
 /// One journey exactly as it was recorded. Stages are never combined from different visits.
@@ -131,14 +140,15 @@ public enum RouteEngine {
                     helpers: encounter.facilitators
                         .map { RouteHelper(id: $0.id, label: $0.label, dependability: $0.dependability ?? .predictable) }
                         .sorted { $0.label < $1.label },
-                    barriers: encounter.barriers.map(\.label).sorted()
+                    barriers: encounter.barriers.map(\.label).sorted(),
+                    gap: supportGap(for: encounter)
                 )
             }
         )
     }
 
     /// A stage is only as dependable as the least dependable thing that helped.
-    static func support(for encounter: Encounter) -> RouteSupport {
+    public static func support(for encounter: Encounter) -> RouteSupport {
         guard encounter.outcome != .didNotComplete else { return .blocked }
 
         let recorded = encounter.facilitators
@@ -148,16 +158,25 @@ public enum RouteEngine {
         switch encounter.outcome {
         case .completedWithHumanSupport:
             // Someone helped. If they weren't added as a facilitator, don't assume they'll be there again.
-            let helperWasRecorded = encounter.facilitators.contains {
-                $0.supportSource == .staffAssistance
-                    || $0.supportSource == .passerbyAssistance
-                    || $0.domain == .humanSupport
-            }
-            return helperWasRecorded ? (recorded ?? .uncertain) : .uncertain
+            return personWasRecorded(encounter) ? (recorded ?? .uncertain) : .uncertain
         case .completedIndependently:
             return recorded ?? .independent
         default:
             return recorded ?? .notRecorded
+        }
+    }
+
+    /// What the record leaves out about the help received, or `nil` when nothing is known to be missing.
+    public static func supportGap(for encounter: Encounter) -> SupportGap? {
+        if encounter.outcome == .completedWithHumanSupport && !personWasRecorded(encounter) { return .person }
+        return support(for: encounter) == .notRecorded ? .everything : nil
+    }
+
+    private static func personWasRecorded(_ encounter: Encounter) -> Bool {
+        encounter.facilitators.contains {
+            $0.supportSource == .staffAssistance
+                || $0.supportSource == .passerbyAssistance
+                || $0.domain == .humanSupport
         }
     }
 
