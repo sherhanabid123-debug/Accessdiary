@@ -1,14 +1,21 @@
 import AccessDiaryCore
+import SwiftData
 import SwiftUI
 
 struct JourneyReplayView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
 
     let visit: Visit
 
     @State private var selectedStageIndex: Int = 0
     @State private var showOverviewList: Bool = false
+    @State private var showingEditSheet = false
+    @State private var showingDeleteConfirmation = false
+    @State private var isDeleted = false
+    @State private var deleteErrorMessage: String?
 
     private var encounters: [Encounter] {
         visit.orderedEncounters
@@ -20,6 +27,16 @@ struct JourneyReplayView: View {
     }
 
     var body: some View {
+        // A deleted record can't be read safely, so stop showing it while the screen closes.
+        if isDeleted {
+            Color(.systemGroupedBackground)
+                .ignoresSafeArea()
+        } else {
+            visitContent
+        }
+    }
+
+    private var visitContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 visitHeaderCard
@@ -50,6 +67,58 @@ struct JourneyReplayView: View {
         .background(Color(.systemGroupedBackground))
         .navigationTitle(visit.isMultiStageJourney ? "Journey Replay" : "Experience Record")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !visit.isSampleData {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            showingEditSheet = true
+                        } label: {
+                            Label("Edit Visit", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            showingDeleteConfirmation = true
+                        } label: {
+                            Label("Delete Visit", systemImage: "trash")
+                        }
+                    } label: {
+                        Label("Visit Options", systemImage: "ellipsis")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $showingEditSheet, onDismiss: {
+            selectedStageIndex = min(selectedStageIndex, max(0, encounters.count - 1))
+        }) {
+            RecordExperienceSheet(editing: visit)
+        }
+        .alert("Delete This Visit?", isPresented: $showingDeleteConfirmation) {
+            Button("Delete Visit", role: .destructive) { deleteVisit() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This permanently deletes the visit with its barriers, facilitators, photos, and notes. The place stays saved. This cannot be undone.")
+        }
+        .alert("Could Not Delete Visit", isPresented: .init(
+            get: { deleteErrorMessage != nil },
+            set: { if !$0 { deleteErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deleteErrorMessage ?? "")
+        }
+    }
+
+    private func deleteVisit() {
+        isDeleted = true
+        do {
+            modelContext.delete(visit)
+            try modelContext.save()
+            dismiss()
+        } catch {
+            modelContext.rollback()
+            isDeleted = false
+            deleteErrorMessage = error.localizedDescription
+        }
     }
 
     private var visitHeaderCard: some View {

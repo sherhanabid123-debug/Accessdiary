@@ -9,7 +9,9 @@ struct RehabPrivacyTabView: View {
     @Query(sort: \Place.name) private var places: [Place]
     @Query(sort: \FunctionalGoal.updatedAt, order: .reverse) private var goals: [FunctionalGoal]
 
-    @State private var selectedPlaceIDs: Set<UUID> = []
+    @State private var excludedPlaceIDs: Set<UUID> = []
+    /// `nil` until the user chooses, so the default can follow whether they have their own visits yet.
+    @State private var includeSamplesChoice: Bool?
     @State private var includeGoals: Bool = true
     @State private var includePhotos: Bool = true
 
@@ -23,6 +25,26 @@ struct RehabPrivacyTabView: View {
         places.contains(where: \.isSampleData) || goals.contains(where: \.isSampleData)
     }
 
+    private var hasPersonalVisits: Bool {
+        places.contains { $0.visits.contains { !$0.isSampleData } }
+    }
+
+    private var includeSamples: Bool {
+        includeSamplesChoice ?? !hasPersonalVisits
+    }
+
+    private var exportablePlaces: [Place] {
+        includeSamples ? places : places.filter(\.hasPersonalContent)
+    }
+
+    private var chosenPlaces: [Place] {
+        exportablePlaces.filter { !excludedPlaceIDs.contains($0.id) }
+    }
+
+    private func exportVisitCount(for place: Place) -> Int {
+        place.visits.filter { includeSamples || !$0.isSampleData }.count
+    }
+
     var body: some View {
         @Bindable var prefs = preferences
 
@@ -34,18 +56,12 @@ struct RehabPrivacyTabView: View {
                 sampleDataAndStorageSection
             }
             .navigationTitle("Rehab & Privacy")
-            .onAppear {
-                if selectedPlaceIDs.isEmpty {
-                    selectedPlaceIDs = Set(places.map(\.id))
-                }
-            }
-            .onChange(of: places.count) { _, _ in
-                let validIDs = Set(places.map(\.id))
-                selectedPlaceIDs = selectedPlaceIDs.intersection(validIDs)
-                if selectedPlaceIDs.isEmpty {
-                    selectedPlaceIDs = validIDs
-                }
-            }
+            // A PDF made from earlier choices or records must not stay shareable after they change.
+            .onAppear { exportedPDFURL = nil }
+            .onChange(of: excludedPlaceIDs) { _, _ in exportedPDFURL = nil }
+            .onChange(of: includeSamples) { _, _ in exportedPDFURL = nil }
+            .onChange(of: includeGoals) { _, _ in exportedPDFURL = nil }
+            .onChange(of: includePhotos) { _, _ in exportedPDFURL = nil }
             .sheet(item: Binding(
                 get: { markdownPreviewText.map { PreviewTextPayload(text: $0) } },
                 set: { if $0 == nil { markdownPreviewText = nil } }
@@ -74,27 +90,33 @@ struct RehabPrivacyTabView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(places) { place in
+                ForEach(exportablePlaces) { place in
                     Toggle(isOn: Binding(
-                        get: { selectedPlaceIDs.contains(place.id) },
+                        get: { !excludedPlaceIDs.contains(place.id) },
                         set: { included in
                             if included {
-                                selectedPlaceIDs.insert(place.id)
+                                excludedPlaceIDs.remove(place.id)
                             } else {
-                                selectedPlaceIDs.remove(place.id)
+                                excludedPlaceIDs.insert(place.id)
                             }
                         }
                     )) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(place.name)
                                 .font(.subheadline.weight(.medium))
-                            Text("\(place.visits.count) visit(s)")
+                            Text("\(exportVisitCount(for: place)) \(exportVisitCount(for: place) == 1 ? "visit" : "visits")")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
 
+                if hasSampleData {
+                    Toggle("Include Sample Records", isOn: Binding(
+                        get: { includeSamples },
+                        set: { includeSamplesChoice = $0 }
+                    ))
+                }
                 Toggle("Include Functional Goals", isOn: $includeGoals)
                 Toggle("Include Supporting Photos", isOn: $includePhotos)
 
@@ -104,7 +126,7 @@ struct RehabPrivacyTabView: View {
                     Label(isExportingPDF ? "Generating PDF..." : "Create Offline PDF Summary", systemImage: "doc.richtext")
                         .frame(minHeight: 40)
                 }
-                .disabled(selectedPlaceIDs.isEmpty || isExportingPDF)
+                .disabled(chosenPlaces.isEmpty || isExportingPDF)
 
                 if let exportedPDFURL {
                     ShareLink(item: exportedPDFURL) {
@@ -122,7 +144,7 @@ struct RehabPrivacyTabView: View {
                     Label("Preview Text Summary", systemImage: "doc.plaintext")
                         .frame(minHeight: 40)
                 }
-                .disabled(selectedPlaceIDs.isEmpty)
+                .disabled(chosenPlaces.isEmpty)
             }
         } header: {
             Text("Rehabilitation & Consultation Summary")
@@ -203,12 +225,12 @@ struct RehabPrivacyTabView: View {
     }
 
     private func buildCurrentReport() -> ConsultationReport {
-        let chosenPlaces = places.filter { selectedPlaceIDs.contains($0.id) }
         let chosenGoals = includeGoals ? goals : []
         return ConsultationSummaryFormatter.buildReport(
             places: chosenPlaces,
             goals: chosenGoals,
-            includePhotos: includePhotos
+            includePhotos: includePhotos,
+            includeSampleData: includeSamples
         )
     }
 

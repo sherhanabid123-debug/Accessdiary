@@ -1,5 +1,6 @@
 import AccessDiaryCore
 import Foundation
+import SwiftData
 import Testing
 import UIKit
 @testable import AccessDiary
@@ -65,5 +66,55 @@ struct AccessDiaryAppTests {
 
         #expect(cgImage.width == 1600)
         #expect(cgImage.height == 1066)
+    }
+
+    @Test("Editing a visit updates, adds, and removes records without replacing the ones kept")
+    @MainActor
+    func editingVisitPreservesKeptRecords() throws {
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let place = Place(name: "Clinic")
+        context.insert(place)
+        let visit = Visit(place: place, title: "Lift")
+        context.insert(visit)
+        RecordExperienceSheet.apply([
+            DraftEncounter(
+                journeyStage: .entrance,
+                activityAttempted: "Trying to enter lift",
+                factors: [
+                    DraftFactor(kind: .facilitator, domain: .humanSupport, label: "Staff assistance", supportSource: .staffAssistance, dependability: .uncertain),
+                    DraftFactor(kind: .barrier, domain: .doorsHardware, label: "Added by mistake")
+                ],
+                photos: [DraftPhoto(imageData: Data([1, 2, 3]), caption: "Lift")]
+            ),
+            DraftEncounter(journeyStage: .exit, activityAttempted: "Leaving")
+        ], to: visit, in: context)
+        try context.save()
+
+        let originalEncounter = try #require(visit.orderedEncounters.first)
+        let originalPhotoID = try #require(originalEncounter.photos.first?.id)
+        let keptFactorID = try #require(originalEncounter.facilitators.first?.id)
+
+        var draft = DraftEncounter(existing: originalEncounter)
+        draft.factors.removeAll { $0.kind == .barrier }
+        draft.factors.append(DraftFactor(kind: .barrier, domain: .physicalAccess, label: "Step at lift entrance"))
+        draft.photos[0].caption = "Lift doorway"
+        RecordExperienceSheet.apply([draft], to: visit, in: context)
+        try context.save()
+
+        #expect(visit.encounters.map(\.id) == [originalEncounter.id])
+        #expect(originalEncounter.barriers.map(\.label) == ["Step at lift entrance"])
+        #expect(originalEncounter.facilitators.map(\.id) == [keptFactorID])
+        #expect(originalEncounter.photos.map(\.id) == [originalPhotoID])
+        #expect(originalEncounter.photos.first?.caption == "Lift doorway")
+        #expect(try context.fetchCount(FetchDescriptor<Encounter>()) == 1)
+        #expect(try context.fetchCount(FetchDescriptor<EnvironmentFactor>()) == 2)
+
+        context.delete(visit)
+        try context.save()
+        #expect(try context.fetchCount(FetchDescriptor<Encounter>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<EnvironmentFactor>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<PhotoEvidence>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<Place>()) == 1)
     }
 }

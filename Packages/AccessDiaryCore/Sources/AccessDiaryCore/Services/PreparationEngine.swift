@@ -392,7 +392,7 @@ public enum PreparationEngine {
             if alreadyEndsWithHelped {
                 return "\(factorLabel) \(contextPhrase), though availability can vary (e.g., occupied or out of service)."
             }
-            return "\(factorLabel) was helpful \(contextPhrase), though availability can vary (e.g., occupied or out of service)."
+            return "\(factorLabel) helped \(contextPhrase), though availability can vary (e.g., occupied or out of service)."
         }
     }
 

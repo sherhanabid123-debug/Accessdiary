@@ -3,6 +3,8 @@ import SwiftUI
 
 struct DraftFactor: Identifiable, Hashable {
     let id = UUID()
+    /// Set when this draft came from a saved record, so editing keeps that record.
+    var existingID: UUID?
     var kind: FactorKind
     var domain: ICFEnvironmentDomain
     var label: String

@@ -182,4 +182,66 @@ struct PersistenceAndSampleDataTests {
         try SampleDataSeeder.seedIfEmpty(context: existingContext, defaults: existingDefaults)
         #expect(try existingContext.fetchCount(FetchDescriptor<Place>()) == 0)
     }
+
+    @Test("Exports label sample records, can leave them out, and only include goals for chosen places")
+    @MainActor
+    func exportRespectsSampleAndGoalChoices() throws {
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let (defaults, suiteName) = makeEphemeralDefaults()
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        try SampleDataSeeder.seedIfEmpty(context: context, defaults: defaults)
+
+        let clinic = try #require(try context.fetch(FetchDescriptor<Place>()).first { $0.category == .healthcare })
+        let library = Place(name: "Library")
+        context.insert(library)
+        context.insert(Visit(place: clinic, title: "My clinic visit"))
+        context.insert(FunctionalGoal(title: "Library goal", relatedPlace: library))
+        context.insert(FunctionalGoal(title: "General goal"))
+        try context.save()
+
+        let places = try context.fetch(FetchDescriptor<Place>())
+        let goals = try context.fetch(FetchDescriptor<FunctionalGoal>())
+
+        let withSamples = ConsultationSummaryFormatter.buildReport(places: [clinic], goals: goals, includePhotos: false)
+        let markdown = ConsultationSummaryFormatter.renderMarkdownText(from: withSamples)
+        #expect(markdown.contains("[Sample] Initial Physiotherapy Review"))
+        #expect(markdown.contains("### My clinic visit"))
+        #expect(markdown.contains("bundled demonstration records"))
+        #expect(!markdown.contains("Library goal"))
+        #expect(!markdown.contains("Westfield"))
+        #expect(markdown.contains("General goal"))
+
+        let personalOnly = ConsultationSummaryFormatter.buildReport(
+            places: places, goals: goals, includePhotos: false, includeSampleData: false
+        )
+        #expect(Set(personalOnly.placeSections.map(\.placeName)) == [clinic.name, "Library"])
+        #expect(personalOnly.placeSections.flatMap(\.visits).map(\.title) == ["My clinic visit"])
+        #expect(personalOnly.placeSections.allSatisfy { $0.uncertainWarnings.isEmpty })
+        #expect(Set(personalOnly.goals.map(\.title)) == ["Library goal", "General goal"])
+        #expect(!ConsultationSummaryFormatter.renderMarkdownText(from: personalOnly).contains("Sample"))
+    }
+
+    @Test("Sample visit dates match their notes whatever day the app is installed")
+    @MainActor
+    func sampleDatesMatchTheirNotes() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let start = Date(timeIntervalSince1970: 1_798_000_000)
+        for offset in 0..<7 {
+            let container = try AccessDiarySchema.makeContainer(inMemory: true)
+            let (defaults, suiteName) = makeEphemeralDefaults()
+            defer { defaults.removePersistentDomain(forName: suiteName) }
+            let installDate = try #require(calendar.date(byAdding: .day, value: offset, to: start))
+            try SampleDataSeeder.seedIfEmpty(context: container.mainContext, referenceDate: installDate, defaults: defaults)
+
+            let visits = try container.mainContext.fetch(FetchDescriptor<Visit>())
+            let mall = try #require(visits.first { $0.title == "Afternoon Errands Journey" })
+            #expect(calendar.component(.weekday, from: mall.visitedAt) == 7)
+            #expect(calendar.component(.hour, from: mall.visitedAt) == 14)
+            for clinicVisit in visits where clinicVisit.place?.category == .healthcare {
+                #expect((2...6).contains(calendar.component(.weekday, from: clinicVisit.visitedAt)))
+            }
+            #expect(visits.allSatisfy { $0.visitedAt < installDate })
+        }
+    }
 }

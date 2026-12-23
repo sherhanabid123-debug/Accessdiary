@@ -29,6 +29,7 @@ public struct ConsultationVisitSummary: Sendable {
     public let mobilityAidSummary: String
     public let energyContextLabel: String
     public let contextNote: String
+    public let isSample: Bool
     public let encounters: [ConsultationEncounterSummary]
 }
 
@@ -44,6 +45,7 @@ public struct ConsultationGoalSummary: Sendable {
     public let statusLabel: String
     public let preferredStrategy: String
     public let relatedPlaceName: String?
+    public let isSample: Bool
 }
 
 public struct ConsultationReport: Sendable {
@@ -59,13 +61,19 @@ public enum ConsultationSummaryFormatter {
         places: [Place],
         goals: [FunctionalGoal],
         includePhotos: Bool,
+        includeSampleData: Bool = true,
         generatedAt: Date = Date()
     ) -> ConsultationReport {
-        let placeSections: [ConsultationPlaceSection] = places.map { place in
-            let brief = PreparationEngine.makeBrief(for: place)
-            let warnings = brief.uncertainSupportWarnings.map(\.message)
+        let includedPlaces = includeSampleData ? places : places.filter(\.hasPersonalContent)
 
-            let visitSummaries: [ConsultationVisitSummary] = place.sortedVisitsNewestFirst.map { visit in
+        let placeSections: [ConsultationPlaceSection] = includedPlaces.map { place in
+            let includedVisits = place.sortedVisitsNewestFirst.filter { includeSampleData || !$0.isSampleData }
+            let brief = PreparationEngine.makeBrief(placeName: place.name, visits: includedVisits)
+            let warnings = brief.uncertainSupportWarnings.map { warning in
+                warning.source == .sample ? "[Sample] \(warning.message)" : warning.message
+            }
+
+            let visitSummaries: [ConsultationVisitSummary] = includedVisits.map { visit in
                 let encSummaries: [ConsultationEncounterSummary] = visit.orderedEncounters.map { enc in
                     let barrierTexts = enc.barriers.map { "\($0.label) (\($0.domain.displayName))" }
                     let facTexts = enc.facilitators.map { fac in
@@ -100,6 +108,7 @@ public enum ConsultationSummaryFormatter {
                     mobilityAidSummary: visit.mobilityAidSummary,
                     energyContextLabel: visit.energyContext.displayName,
                     contextNote: visit.contextNote,
+                    isSample: visit.isSampleData,
                     encounters: encSummaries
                 )
             }
@@ -112,18 +121,34 @@ public enum ConsultationSummaryFormatter {
             )
         }
 
-        let goalSummaries = goals.map { goal in
+        // Only share goals for the places the user chose, plus goals not tied to any place.
+        let includedPlaceIDs = Set(includedPlaces.map(\.id))
+        let includedGoals = goals.filter { goal in
+            guard includeSampleData || !goal.isSampleData else { return false }
+            guard let relatedPlace = goal.relatedPlace else { return true }
+            return includedPlaceIDs.contains(relatedPlace.id)
+        }
+
+        let goalSummaries = includedGoals.map { goal in
             ConsultationGoalSummary(
                 title: goal.title,
                 statusLabel: goal.status.displayName,
                 preferredStrategy: goal.preferredStrategy,
-                relatedPlaceName: goal.relatedPlace?.name
+                relatedPlaceName: goal.relatedPlace?.name,
+                isSample: goal.isSampleData
             )
+        }
+
+        let containsSampleRecords = goalSummaries.contains(where: \.isSample)
+            || placeSections.contains { $0.visits.contains(where: \.isSample) }
+        var disclaimer = "Prepared by the user from personal AccessDiary observations to support rehabilitation and planning discussions. Not a clinical assessment or safety determination."
+        if containsSampleRecords {
+            disclaimer += " Items marked [Sample] are bundled demonstration records, not the user's own experiences."
         }
 
         return ConsultationReport(
             generatedAt: generatedAt,
-            disclaimer: "Prepared by the user from personal AccessDiary observations to support rehabilitation and planning discussions. Not a clinical assessment or safety determination.",
+            disclaimer: disclaimer,
             placeSections: placeSections,
             goals: goalSummaries
         )
@@ -145,7 +170,7 @@ public enum ConsultationSummaryFormatter {
             lines.append("## Personal Functional Goals")
             for goal in report.goals {
                 let placePart = goal.relatedPlaceName.map { " (\($0))" } ?? ""
-                lines.append("- **\(goal.title)** — \(goal.statusLabel)\(placePart)")
+                lines.append("- \(goal.isSample ? "[Sample] " : "")**\(goal.title)** — \(goal.statusLabel)\(placePart)")
                 if !goal.preferredStrategy.isEmpty {
                     lines.append("  - Preferred strategy: \(goal.preferredStrategy)")
                 }
@@ -160,7 +185,7 @@ public enum ConsultationSummaryFormatter {
             }
             for visit in section.visits {
                 lines.append("")
-                lines.append("### \(visit.title) — \(formatter.string(from: visit.visitedAt))")
+                lines.append("### \(visit.isSample ? "[Sample] " : "")\(visit.title) — \(formatter.string(from: visit.visitedAt))")
                 if !visit.mobilityAidSummary.isEmpty {
                     lines.append("- Equipment / mobility context: \(visit.mobilityAidSummary)")
                 }

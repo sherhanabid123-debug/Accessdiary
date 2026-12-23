@@ -79,11 +79,28 @@ public enum SampleDataSeeder {
         return try context.fetchCount(descriptor) > 0
     }
 
-    private static func insertSampleStory(context: ModelContext, referenceDate: Date) throws {
-        let calendar = Calendar.current
-        let daysAgo: (Int) -> Date = { days in
-            calendar.date(byAdding: .day, value: -days, to: referenceDate) ?? referenceDate
+    /// Latest date at least `days` before `referenceDate` whose Gregorian weekday (1 = Sunday) is accepted.
+    static func sampleDate(
+        atLeast days: Int,
+        before referenceDate: Date,
+        hour: Int,
+        minute: Int,
+        isAcceptedWeekday: (Int) -> Bool
+    ) -> Date {
+        let calendar = Calendar(identifier: .gregorian)
+        for offset in days..<(days + 7) {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: referenceDate),
+                  isAcceptedWeekday(calendar.component(.weekday, from: day)) else { continue }
+            return calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
         }
+        return referenceDate
+    }
+
+    private static func insertSampleStory(context: ModelContext, referenceDate: Date) throws {
+        // Dates move with the install date, so pick weekdays and times that match each visit's notes.
+        let firstClinicDate = sampleDate(atLeast: 21, before: referenceDate, hour: 10, minute: 0) { (2...6).contains($0) }
+        let secondClinicDate = sampleDate(atLeast: 3, before: referenceDate, hour: 9, minute: 30) { (2...6).contains($0) }
+        let mallDate = sampleDate(atLeast: 9, before: referenceDate, hour: 14, minute: 30) { $0 == 7 }
 
         // MARK: - Place 1: City General Outpatient Clinic (2 visits for Before You Go + Comparison)
         let clinic = Place(
@@ -91,15 +108,15 @@ public enum SampleDataSeeder {
             category: .healthcare,
             notes: "Main entrance has exterior steps; East Side Entrance near Parking Bay B has step-free access.",
             isSampleData: true,
-            createdAt: daysAgo(21),
-            updatedAt: daysAgo(3)
+            createdAt: firstClinicDate,
+            updatedAt: secondClinicDate
         )
         context.insert(clinic)
 
         // Visit 1: 21 days ago (relied on uncertain human help at main steps)
         let clinicVisit1 = Visit(
             place: clinic,
-            visitedAt: daysAgo(21),
+            visitedAt: firstClinicDate,
             title: "Initial Physiotherapy Review",
             contextNote: "Morning rain made concrete steps slick; arrived via main drop-off.",
             mobilityAidSummary: "KAFOs + single forearm crutch",
@@ -117,7 +134,7 @@ public enum SampleDataSeeder {
             outcome: .completedWithDeviceOrFeature,
             notes: "Longer than expected distance from main visitor lot to front doors.",
             futureConsideration: "Check if closer Bay B drop-off is open before morning appointments.",
-            recordedAt: daysAgo(21),
+            recordedAt: firstClinicDate,
             isSampleData: true
         )
         context.insert(cv1Parking)
@@ -146,7 +163,7 @@ public enum SampleDataSeeder {
             outcome: .completedWithHumanSupport,
             notes: "Main entrance has four concrete steps with no handrail. Security guard steadied my arm and held the heavy pull door.",
             futureConsideration: "Do not rely on main entrance alone — security guard may not be stationed outside next visit.",
-            recordedAt: daysAgo(21),
+            recordedAt: firstClinicDate,
             isSampleData: true
         )
         context.insert(cv1Entrance)
@@ -177,14 +194,14 @@ public enum SampleDataSeeder {
                 imageData: stepsData,
                 caption: "Main entrance steps (no handrail)",
                 accessibilityDescription: "Diagram showing four grey entrance steps leading to a closed door with no handrail on either side.",
-                capturedAt: daysAgo(21)
+                capturedAt: firstClinicDate
             ))
         }
 
         // Visit 2: 3 days ago (adapted via East Side Ramp — predictable facilitator)
         let clinicVisit2 = Visit(
             place: clinic,
-            visitedAt: daysAgo(3),
+            visitedAt: secondClinicDate,
             title: "Follow-Up Appointment (East Entrance)",
             contextNote: "Dry weather; parked near Bay B after reviewing previous visit notes.",
             mobilityAidSummary: "KAFOs + single forearm crutch",
@@ -202,7 +219,7 @@ public enum SampleDataSeeder {
             outcome: .completedWithDeviceOrFeature,
             notes: "Much shorter approach (~25m) on flat paving.",
             futureConsideration: "Continue using Bay B whenever available.",
-            recordedAt: daysAgo(3),
+            recordedAt: secondClinicDate,
             isSampleData: true
         )
         context.insert(cv2Parking)
@@ -224,7 +241,7 @@ public enum SampleDataSeeder {
             outcome: .adaptedAlternative,
             notes: "Entered without needing anyone to steady me. Slight sideways slope at base of ramp required slower pace.",
             futureConsideration: "East Side Ramp + sliding door works reliably without assistance.",
-            recordedAt: daysAgo(3),
+            recordedAt: secondClinicDate,
             isSampleData: true
         )
         context.insert(cv2Entrance)
@@ -256,7 +273,7 @@ public enum SampleDataSeeder {
                 imageData: rampData,
                 caption: "East Side step-free ramp with handrails",
                 accessibilityDescription: "Diagram showing a gentle sloped ramp with continuous handrails leading to an automatic sliding glass door.",
-                capturedAt: daysAgo(3)
+                capturedAt: secondClinicDate
             ))
         }
 
@@ -268,7 +285,7 @@ public enum SampleDataSeeder {
             activityCategory: .seatingAndRest,
             outcome: .completedWithDeviceOrFeature,
             notes: "Padded chairs with armrests near check-in helped conserve energy, though seats were nearly full at 9:30 AM.",
-            recordedAt: daysAgo(3),
+            recordedAt: secondClinicDate,
             isSampleData: true
         )
         context.insert(cv2Interior)
@@ -287,14 +304,14 @@ public enum SampleDataSeeder {
             category: .shopping,
             notes: "Large shopping complex; smooth interior tiles once inside, but North entrance door is heavy.",
             isSampleData: true,
-            createdAt: daysAgo(9),
-            updatedAt: daysAgo(9)
+            createdAt: mallDate,
+            updatedAt: mallDate
         )
         context.insert(mall)
 
         let mallVisit = Visit(
             place: mall,
-            visitedAt: daysAgo(9),
+            visitedAt: mallDate,
             title: "Afternoon Errands Journey",
             contextNote: "Busy Saturday afternoon; carried a light backpack instead of hand bag.",
             mobilityAidSummary: "KAFOs + bilateral crutches",
@@ -386,7 +403,7 @@ public enum SampleDataSeeder {
                 outcome: item.3,
                 notes: item.4,
                 futureConsideration: item.5,
-                recordedAt: daysAgo(9),
+                recordedAt: mallDate,
                 isSampleData: true
             )
             context.insert(enc)
@@ -406,7 +423,7 @@ public enum SampleDataSeeder {
                     imageData: benchData,
                     caption: "Central Court rest bench",
                     accessibilityDescription: "Diagram of a wooden bench with back support positioned beside a wide smooth corridor.",
-                    capturedAt: daysAgo(9)
+                    capturedAt: mallDate
                 ))
             }
         }
@@ -419,8 +436,8 @@ public enum SampleDataSeeder {
             status: .achieved,
             relatedPlace: clinic,
             relatedActivityCategory: .enteringBuilding,
-            createdAt: daysAgo(20),
-            updatedAt: daysAgo(3),
+            createdAt: firstClinicDate,
+            updatedAt: secondClinicDate,
             isSampleData: true
         )
         context.insert(goal1)
@@ -432,8 +449,8 @@ public enum SampleDataSeeder {
             status: .active,
             relatedPlace: mall,
             relatedActivityCategory: .walkingDistance,
-            createdAt: daysAgo(9),
-            updatedAt: daysAgo(9),
+            createdAt: mallDate,
+            updatedAt: mallDate,
             isSampleData: true
         )
         context.insert(goal2)

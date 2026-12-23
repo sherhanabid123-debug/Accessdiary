@@ -50,6 +50,11 @@ public final class Place {
         visits.sorted { $0.visitedAt > $1.visitedAt }
     }
 
+    /// True for places the user created, and for sample places where they recorded their own visit.
+    public var hasPersonalContent: Bool {
+        !isSampleData || visits.contains { !$0.isSampleData }
+    }
+
     public var lastVisitedAt: Date? {
         sortedVisitsNewestFirst.first?.visitedAt
     }

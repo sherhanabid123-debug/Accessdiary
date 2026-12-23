@@ -5,6 +5,7 @@ import SwiftUI
 
 struct DraftPhoto: Identifiable {
     let id = UUID()
+    var existingID: UUID?
     var imageData: Data
     var caption: String = ""
     var accessibilityDescription: String = ""
@@ -12,6 +13,8 @@ struct DraftPhoto: Identifiable {
 
 struct DraftEncounter: Identifiable {
     let id = UUID()
+    /// Set when this draft came from a saved record, so editing keeps that record.
+    var existingID: UUID?
     var journeyStage: JourneyStage
     var activityAttempted: String = ""
     var activityCategory: ActivityCategory = .enteringBuilding
@@ -20,6 +23,39 @@ struct DraftEncounter: Identifiable {
     var photos: [DraftPhoto] = []
     var notes: String = ""
     var futureConsideration: String = ""
+}
+
+extension DraftEncounter {
+    init(existing encounter: Encounter) {
+        self.init(
+            existingID: encounter.id,
+            journeyStage: encounter.journeyStage,
+            activityAttempted: encounter.activityAttempted,
+            activityCategory: encounter.activityCategory,
+            outcome: encounter.outcome,
+            factors: encounter.factors.map {
+                DraftFactor(
+                    existingID: $0.id,
+                    kind: $0.kind,
+                    domain: $0.domain,
+                    label: $0.label,
+                    supportSource: $0.supportSource,
+                    dependability: $0.dependability,
+                    detail: $0.detail
+                )
+            },
+            photos: encounter.photos.map {
+                DraftPhoto(
+                    existingID: $0.id,
+                    imageData: $0.imageData,
+                    caption: $0.caption,
+                    accessibilityDescription: $0.accessibilityDescription
+                )
+            },
+            notes: encounter.notes,
+            futureConsideration: encounter.futureConsideration
+        )
+    }
 }
 
 struct RecordExperienceSheet: View {
@@ -31,6 +67,7 @@ struct RecordExperienceSheet: View {
     @Query(sort: \Place.name) private var places: [Place]
 
     let preselectedPlace: Place?
+    let editingVisit: Visit?
 
     @State private var isJourneyMode: Bool = false
     @State private var selectedPlaceID: UUID?
@@ -61,6 +98,27 @@ struct RecordExperienceSheet: View {
 
     init(preselectedPlace: Place? = nil) {
         self.preselectedPlace = preselectedPlace
+        self.editingVisit = nil
+    }
+
+    init(editing visit: Visit) {
+        self.preselectedPlace = nil
+        self.editingVisit = visit
+
+        let drafts = visit.orderedEncounters.map(DraftEncounter.init(existing:))
+        _stages = State(initialValue: drafts.isEmpty ? [DraftEncounter(journeyStage: .general)] : drafts)
+        _isJourneyMode = State(initialValue: drafts.count > 1 || drafts.contains { $0.journeyStage != .general })
+        _selectedPlaceID = State(initialValue: visit.place?.id)
+        _visitTitle = State(initialValue: visit.title)
+        _visitedAt = State(initialValue: visit.visitedAt)
+        _mobilityAidSummary = State(initialValue: visit.mobilityAidSummary)
+        _energyContext = State(initialValue: visit.energyContext)
+        _visitContextNote = State(initialValue: visit.contextNote)
+    }
+
+    /// Switching a saved journey to Quick Moment would drop its other stages, so the choice is hidden.
+    private var canChangeCaptureStyle: Bool {
+        (editingVisit?.encounters.count ?? 0) <= 1
     }
 
     private var canSave: Bool {
@@ -68,13 +126,19 @@ struct RecordExperienceSheet: View {
             ? !newPlaceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             : (selectedPlaceID != nil)
         let hasValidStage = stages.contains { !$0.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-        return hasPlace && hasValidStage
+        // Clearing a saved stage's text must not silently delete it; stages are removed with the trash button.
+        let savedStagesAreNamed = stages.allSatisfy {
+            $0.existingID == nil || !$0.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        return hasPlace && hasValidStage && savedStagesAreNamed
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                modeSection
+                if canChangeCaptureStyle {
+                    modeSection
+                }
                 placeSection
 
                 ForEach(Array(stages.enumerated()), id: \.element.id) { index, _ in
@@ -96,7 +160,7 @@ struct RecordExperienceSheet: View {
 
                 visitContextSection
             }
-            .navigationTitle("Record Experience")
+            .navigationTitle(editingVisit == nil ? "Record Experience" : "Edit Visit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -109,6 +173,7 @@ struct RecordExperienceSheet: View {
                 }
             }
             .onAppear {
+                guard editingVisit == nil else { return }
                 isJourneyMode = (preferences.defaultCaptureMode == .journey)
                 if mobilityAidSummary.isEmpty {
                     mobilityAidSummary = preferences.defaultMobilityContext
@@ -453,62 +518,95 @@ struct RecordExperienceSheet: View {
             let resolvedTitle = visitTitle.trimmingCharacters(in: .whitespacesAndNewlines)
             let fallbackTitle = stages.first?.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Recorded Visit"
 
-            let visit = Visit(
-                place: targetPlace,
-                visitedAt: visitedAt,
-                title: resolvedTitle.isEmpty ? fallbackTitle : resolvedTitle,
-                contextNote: visitContextNote.trimmingCharacters(in: .whitespacesAndNewlines),
-                mobilityAidSummary: mobilityAidSummary.trimmingCharacters(in: .whitespacesAndNewlines),
-                energyContext: energyContext,
-                isSampleData: false
-            )
-            modelContext.insert(visit)
-
-            for (index, draft) in stages.enumerated() {
-                let activity = draft.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !activity.isEmpty else { continue }
-
-                let encounter = Encounter(
-                    visit: visit,
-                    stageOrder: index,
-                    journeyStage: draft.journeyStage,
-                    activityAttempted: activity,
-                    activityCategory: draft.activityCategory,
-                    outcome: draft.outcome,
-                    notes: draft.notes.trimmingCharacters(in: .whitespacesAndNewlines),
-                    futureConsideration: draft.futureConsideration.trimmingCharacters(in: .whitespacesAndNewlines),
-                    recordedAt: visitedAt,
-                    isSampleData: false
-                )
-                modelContext.insert(encounter)
-
-                for factor in draft.factors {
-                    modelContext.insert(EnvironmentFactor(
-                        encounter: encounter,
-                        kind: factor.kind,
-                        domain: factor.domain,
-                        label: factor.label,
-                        supportSource: factor.supportSource,
-                        dependability: factor.dependability,
-                        detail: factor.detail
-                    ))
-                }
-
-                for photo in draft.photos {
-                    modelContext.insert(PhotoEvidence(
-                        encounter: encounter,
-                        imageData: photo.imageData,
-                        caption: photo.caption.trimmingCharacters(in: .whitespacesAndNewlines),
-                        accessibilityDescription: photo.accessibilityDescription.trimmingCharacters(in: .whitespacesAndNewlines)
-                    ))
-                }
+            let visit: Visit
+            if let editingVisit {
+                visit = editingVisit
+                visit.place = targetPlace
+            } else {
+                visit = Visit(place: targetPlace, title: "")
+                modelContext.insert(visit)
             }
+            visit.visitedAt = visitedAt
+            visit.title = resolvedTitle.isEmpty ? fallbackTitle : resolvedTitle
+            visit.contextNote = visitContextNote.trimmingCharacters(in: .whitespacesAndNewlines)
+            visit.mobilityAidSummary = mobilityAidSummary.trimmingCharacters(in: .whitespacesAndNewlines)
+            visit.energyContext = energyContext
+
+            Self.apply(stages, to: visit, in: modelContext)
 
             try modelContext.save()
             HapticsService.success(enabled: preferences.hapticsEnabled)
             dismiss()
         } catch {
+            modelContext.rollback()
             errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Writes the drafts to a visit: updates records that already exist, adds new ones, and deletes removed ones.
+    static func apply(_ drafts: [DraftEncounter], to visit: Visit, in context: ModelContext) {
+        let namedDrafts = drafts.filter {
+            !$0.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        let existingEncounters = visit.encounters
+        let keptEncounterIDs = Set(namedDrafts.compactMap(\.existingID))
+        for encounter in existingEncounters where !keptEncounterIDs.contains(encounter.id) {
+            context.delete(encounter)
+        }
+
+        for (index, draft) in namedDrafts.enumerated() {
+            let encounter: Encounter
+            if let existing = existingEncounters.first(where: { $0.id == draft.existingID }) {
+                encounter = existing
+            } else {
+                encounter = Encounter(visit: visit, activityAttempted: "")
+                context.insert(encounter)
+            }
+            encounter.stageOrder = index
+            encounter.journeyStage = draft.journeyStage
+            encounter.activityAttempted = draft.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines)
+            encounter.activityCategory = draft.activityCategory
+            encounter.outcome = draft.outcome
+            encounter.notes = draft.notes.trimmingCharacters(in: .whitespacesAndNewlines)
+            encounter.futureConsideration = draft.futureConsideration.trimmingCharacters(in: .whitespacesAndNewlines)
+            encounter.recordedAt = visit.visitedAt
+
+            let keptFactorIDs = Set(draft.factors.compactMap(\.existingID))
+            for factor in encounter.factors where !keptFactorIDs.contains(factor.id) {
+                context.delete(factor)
+            }
+            for factor in draft.factors where factor.existingID == nil {
+                context.insert(EnvironmentFactor(
+                    encounter: encounter,
+                    kind: factor.kind,
+                    domain: factor.domain,
+                    label: factor.label,
+                    supportSource: factor.supportSource,
+                    dependability: factor.dependability,
+                    detail: factor.detail
+                ))
+            }
+
+            let existingPhotos = encounter.photos
+            let keptPhotoIDs = Set(draft.photos.compactMap(\.existingID))
+            for photo in existingPhotos where !keptPhotoIDs.contains(photo.id) {
+                context.delete(photo)
+            }
+            for photo in draft.photos {
+                let caption = photo.caption.trimmingCharacters(in: .whitespacesAndNewlines)
+                let description = photo.accessibilityDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+                if let existing = existingPhotos.first(where: { $0.id == photo.existingID }) {
+                    existing.caption = caption
+                    existing.accessibilityDescription = description
+                } else {
+                    context.insert(PhotoEvidence(
+                        encounter: encounter,
+                        imageData: photo.imageData,
+                        caption: caption,
+                        accessibilityDescription: description
+                    ))
+                }
+            }
         }
     }
 }
