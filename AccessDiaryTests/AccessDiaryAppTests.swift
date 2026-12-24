@@ -1,5 +1,6 @@
 import AccessDiaryCore
 import Foundation
+import PDFKit
 import SwiftData
 import Testing
 import UIKit
@@ -280,6 +281,27 @@ struct AccessDiaryAppTests {
     func pdfPhotosAreNotStretched() {
         #expect(ConsultationPDFExporter.photoSize(for: CGSize(width: 1200, height: 1600)) == CGSize(width: 135, height: 180))
         #expect(ConsultationPDFExporter.photoSize(for: CGSize(width: 1600, height: 1200)) == CGSize(width: 220, height: 165))
+    }
+
+    @Test("A very long note reaches the PDF in full")
+    @MainActor
+    func longNotesAreNotCutOff() async throws {
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let place = Place(name: "Library")
+        let visit = Visit(place: place, title: "Long visit")
+        container.mainContext.insert(place)
+        container.mainContext.insert(visit)
+        let note = String(repeating: "The corridor was long and busy. ", count: 400) + "Lastword"
+        visit.encounters.append(Encounter(activityAttempted: "Reach the desk", notes: note))
+        let empty = Place(name: "Museum")
+        container.mainContext.insert(empty)
+
+        let report = ConsultationSummaryFormatter.buildReport(places: [place, empty], goals: [], includePhotos: false)
+        let url = try await ConsultationPDFExporter.exportPDF(from: report)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let text = try #require(PDFDocument(url: url)?.string)
+        #expect(text.contains("Lastword"))
+        #expect(text.contains("No visits recorded yet."))
     }
 
     @Test("Erasing removes saved PDFs and nothing else")

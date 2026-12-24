@@ -15,7 +15,7 @@ struct ShareTabView: View {
     @State private var includePhotos: Bool = true
 
     @State private var exportedPDFURL: URL?
-    @State private var markdownPreviewText: String?
+    @State private var previewText: String?
     @State private var isExportingPDF: Bool = false
     @State private var exportErrorMessage: String?
 
@@ -56,8 +56,8 @@ struct ShareTabView: View {
             .onChange(of: includeGoals) { _, _ in exportedPDFURL = nil }
             .onChange(of: includePhotos) { _, _ in exportedPDFURL = nil }
             .sheet(item: Binding(
-                get: { markdownPreviewText.map { PreviewTextPayload(text: $0) } },
-                set: { if $0 == nil { markdownPreviewText = nil } }
+                get: { previewText.map { PreviewTextPayload(text: $0) } },
+                set: { if $0 == nil { previewText = nil } }
             )) { payload in
                 SummaryPreviewSheet(text: payload.text)
             }
@@ -136,7 +136,7 @@ struct ShareTabView: View {
                     }
 
                     Button {
-                        markdownPreviewText = ConsultationSummaryFormatter.renderMarkdownText(from: buildCurrentReport())
+                        previewText = ConsultationSummaryFormatter.renderPlainText(from: buildCurrentReport())
                     } label: {
                         exportLabel("Preview as Text", symbol: "doc.plaintext")
                     }
@@ -199,7 +199,7 @@ private struct SummaryPreviewSheet: View {
         NavigationStack {
             ScrollView {
                 Text(text)
-                    .font(.system(.footnote, design: .monospaced))
+                    .font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
                     .textSelection(.enabled)

@@ -102,7 +102,7 @@ struct SettingsView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This permanently deletes all records stored on this device. This cannot be undone.")
+                Text("This permanently deletes all your records, including photos, and the equipment you typed here. This cannot be undone.")
             }
         }
     }
@@ -123,5 +123,6 @@ struct SettingsView: View {
         for place in places { modelContext.delete(place) }
         for visit in try modelContext.fetch(FetchDescriptor<Visit>()) { modelContext.delete(visit) }
         try modelContext.save()
+        preferences.defaultMobilityContext = ""
     }
 }

@@ -40,7 +40,7 @@ struct GoalsPatternsTabView: View {
                 }
             }
             .sheet(isPresented: $showingAddGoal) {
-                AddGoalSheet(places: places)
+                GoalSheet(places: places)
             }
         }
     }
@@ -91,7 +91,9 @@ struct GoalsPatternsTabView: View {
             Text("My Patterns")
         } footer: {
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text(formattedPatternSummary(report: report))
+                if report.totalVisits > 0 {
+                    Text(formattedPatternSummary(report: report))
+                }
                 if hasSampleVisits {
                     Text("Includes sample visits.")
                 }
@@ -365,7 +367,9 @@ struct GoalDetailView: View {
 
     let goal: FunctionalGoal
 
+    @Query(sort: \Place.name) private var places: [Place]
     @State private var isDeleted = false
+    @State private var showingEditSheet = false
     @State private var showingDeleteConfirmation = false
     @State private var saveErrorMessage: String?
 
@@ -412,15 +416,28 @@ struct GoalDetailView: View {
                     Text(goal.rationale)
                 }
             }
-
-            Section {
-                Button("Delete Goal", role: .destructive) {
-                    showingDeleteConfirmation = true
-                }
-            }
         }
         .navigationTitle("Goal")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if !goal.isSampleData {
+                        Button("Edit Goal", systemImage: "pencil") {
+                            showingEditSheet = true
+                        }
+                    }
+                    Button("Delete Goal", systemImage: "trash", role: .destructive) {
+                        showingDeleteConfirmation = true
+                    }
+                } label: {
+                    Label("Goal Options", systemImage: "ellipsis")
+                }
+            }
+        }
+        .sheet(isPresented: $showingEditSheet) {
+            GoalSheet(places: places, editing: goal)
+        }
         .alert("Delete This Goal?", isPresented: $showingDeleteConfirmation) {
             Button("Delete Goal", role: .destructive) { deleteGoal() }
             Button("Cancel", role: .cancel) {}
@@ -465,17 +482,29 @@ struct GoalDetailView: View {
     }
 }
 
-private struct AddGoalSheet: View {
+/// Adds a goal, or edits one the person wrote.
+private struct GoalSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
     let places: [Place]
 
-    @State private var title: String = ""
-    @State private var rationale: String = ""
-    @State private var preferredStrategy: String = ""
+    private let editing: FunctionalGoal?
+
+    @State private var title: String
+    @State private var rationale: String
+    @State private var preferredStrategy: String
     @State private var selectedPlaceID: UUID?
     @State private var saveErrorMessage: String?
+
+    init(places: [Place], editing: FunctionalGoal? = nil) {
+        self.places = places
+        self.editing = editing
+        _title = State(initialValue: editing?.title ?? "")
+        _rationale = State(initialValue: editing?.rationale ?? "")
+        _preferredStrategy = State(initialValue: editing?.preferredStrategy ?? "")
+        _selectedPlaceID = State(initialValue: editing?.relatedPlace?.id)
+    }
 
     var body: some View {
         NavigationStack {
@@ -499,33 +528,14 @@ private struct AddGoalSheet: View {
                     }
                 }
             }
-            .navigationTitle("New Goal")
+            .navigationTitle(editing == nil ? "New Goal" : "Edit Goal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !trimmed.isEmpty else { return }
-                        let linkedPlace = places.first { $0.id == selectedPlaceID }
-                        let goal = FunctionalGoal(
-                            title: trimmed,
-                            rationale: rationale.trimmingCharacters(in: .whitespacesAndNewlines),
-                            preferredStrategy: preferredStrategy.trimmingCharacters(in: .whitespacesAndNewlines),
-                            relatedPlace: linkedPlace,
-                            isSampleData: false
-                        )
-                        modelContext.insert(goal)
-                        do {
-                            try modelContext.save()
-                            dismiss()
-                        } catch {
-                            modelContext.delete(goal)
-                            saveErrorMessage = error.localizedDescription
-                        }
-                    }
+                    Button("Save", action: save)
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -537,6 +547,25 @@ private struct AddGoalSheet: View {
             } message: {
                 Text(saveErrorMessage ?? "")
             }
+        }
+    }
+
+    private func save() {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let goal = editing ?? FunctionalGoal(title: trimmed, isSampleData: false)
+        if editing == nil { modelContext.insert(goal) }
+        goal.title = trimmed
+        goal.rationale = rationale.trimmingCharacters(in: .whitespacesAndNewlines)
+        goal.preferredStrategy = preferredStrategy.trimmingCharacters(in: .whitespacesAndNewlines)
+        goal.relatedPlace = places.first { $0.id == selectedPlaceID }
+        goal.updatedAt = Date()
+        do {
+            try modelContext.save()
+            dismiss()
+        } catch {
+            modelContext.rollback()
+            saveErrorMessage = error.localizedDescription
         }
     }
 }

@@ -9,6 +9,7 @@ struct PlaceDetailView: View {
     let place: Place
 
     @ScaledMetric(relativeTo: .footnote) private var rowIconWidth: CGFloat = 18
+    @State private var showingEditSheet = false
     @State private var showingRecordSheet = false
     @State private var showingDeleteConfirmation = false
     @State private var isDeleted = false
@@ -84,9 +85,17 @@ struct PlaceDetailView: View {
         .sheet(isPresented: $showingRecordSheet) {
             RecordExperienceSheet(preselectedPlace: place)
         }
+        .sheet(isPresented: $showingEditSheet) {
+            PlaceSheet(editing: place)
+        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                    if !place.isSampleData {
+                        Button("Edit Place", systemImage: "pencil") {
+                            showingEditSheet = true
+                        }
+                    }
                     Button("Delete Place", systemImage: "trash", role: .destructive) {
                         showingDeleteConfirmation = true
                     }

@@ -130,12 +130,12 @@ struct PersistenceAndSampleDataTests {
             goals: goals,
             includePhotos: true
         )
-        let markdown = ConsultationSummaryFormatter.renderMarkdownText(from: report)
+        let text = ConsultationSummaryFormatter.renderPlainText(from: report)
 
         #expect(report.placeSections.count == 2)
-        #expect(markdown.contains("City General Outpatient Clinic"))
-        #expect(markdown.contains("Westfield Civic Centre"))
-        #expect(markdown.contains("Not a clinical assessment"))
+        #expect(text.contains("CITY GENERAL OUTPATIENT CLINIC"))
+        #expect(text.contains("WESTFIELD CIVIC CENTRE"))
+        #expect(text.contains("Not a clinical assessment"))
     }
 
     @Test("Samples do not return after erase, existing installs set flag without seeding, and reset still loads")
@@ -204,13 +204,13 @@ struct PersistenceAndSampleDataTests {
         let goals = try context.fetch(FetchDescriptor<FunctionalGoal>())
 
         let withSamples = ConsultationSummaryFormatter.buildReport(places: [clinic], goals: goals, includePhotos: false)
-        let markdown = ConsultationSummaryFormatter.renderMarkdownText(from: withSamples)
-        #expect(markdown.contains("[Sample] Initial Physiotherapy Review"))
-        #expect(markdown.contains("### My clinic visit"))
-        #expect(markdown.contains("bundled demonstration records"))
-        #expect(!markdown.contains("Library goal"))
-        #expect(!markdown.contains("Westfield"))
-        #expect(markdown.contains("General goal"))
+        let text = ConsultationSummaryFormatter.renderPlainText(from: withSamples)
+        #expect(text.contains("[Sample] Initial Physiotherapy Review"))
+        #expect(text.contains("\nMy clinic visit"))
+        #expect(text.contains("bundled demonstration records"))
+        #expect(!text.contains("Library goal"))
+        #expect(!text.contains("Westfield"))
+        #expect(text.contains("General goal"))
 
         let personalOnly = ConsultationSummaryFormatter.buildReport(
             places: places, goals: goals, includePhotos: false, includeSampleData: false
@@ -219,7 +219,29 @@ struct PersistenceAndSampleDataTests {
         #expect(personalOnly.placeSections.flatMap(\.visits).map(\.title) == ["My clinic visit"])
         #expect(personalOnly.placeSections.allSatisfy { $0.uncertainWarnings.isEmpty })
         #expect(Set(personalOnly.goals.map(\.title)) == ["Library goal", "General goal"])
-        #expect(!ConsultationSummaryFormatter.renderMarkdownText(from: personalOnly).contains("Sample"))
+        #expect(!ConsultationSummaryFormatter.renderPlainText(from: personalOnly).contains("Sample"))
+    }
+
+    @Test("A summary never reports unanswered details as good news")
+    @MainActor
+    func exportKeepsUnknownsUnknown() throws {
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let place = Place(name: "Library")
+        let visit = Visit(place: place, title: "First visit")
+        let encounter = Encounter(activityAttempted: "Reach the desk")
+        let helper = EnvironmentFactor(kind: .facilitator, domain: .physicalAccess, label: "Ramp")
+        context.insert(place)
+        context.insert(visit)
+        visit.encounters.append(encounter)
+        encounter.factors.append(helper)
+        helper.dependability = nil
+        try context.save()
+
+        let report = ConsultationSummaryFormatter.buildReport(places: [place], goals: [], includePhotos: false)
+        let text = ConsultationSummaryFormatter.renderPlainText(from: report)
+        #expect(text.contains("Ramp [Not Recorded]"))
+        #expect(!text.contains("Energy:"))
     }
 
     @Test("Sample visit dates match their notes whatever day the app is installed")

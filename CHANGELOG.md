@@ -4,6 +4,29 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Finishing pass: summary, editing and Erase All
+
+Parts of the app that had never been checked were tried from start to finish on a throwaway simulator.
+
+**Fixed**
+
+- **Unknown help:** the shared summary wrote "Predictable" when nobody had said how dependable a helper was. It now says "Not Recorded".
+- **PDF:** headings are blue like the app and stay with the text below them, very long notes are no longer cut off, pages are numbered, the page is A4 outside the US, and the file name uses the date.
+- **Preview as Text** is plain text, without `##` and `**`.
+- **Unanswered energy** is left out, and a place without visits says so.
+- **Erase All** also clears the equipment typed in Settings, as "All data erased" promises.
+- **Goals** no longer says "0 recorded visits, 0 moments" when empty.
+
+**Added:** Edit Place and Edit Goal, in the same ••• menu as visits. Before, a typo meant deleting the record. Samples can't be edited. Delete Goal moved into that menu.
+
+**Why:** a therapist may rely on the summary, so a guess must never look like an answer.
+
+**Saved data:** no model change.
+
+**Files:** `ConsultationSummaryFormatter`, `ConsultationPDFExporter`, `ShareTabView`, `SettingsView`, `GoalsPatternsTabView`, `PlacesTabView`, `PlaceDetailView` and both test files
+
+**Checked:** 51 tests, 2 of them new. In the simulator: recording, adding and editing a place and a goal, changing a goal's status, deleting it, the finished PDF, the share sheet, Erase All and reopening, iPhone sideways, and the main screens on an iPad mini. **Not checked:** a real iPhone, the camera, VoiceOver, Reduce Motion.
+
 ### Step 6, part 1: accessibility check and fixes
 
 Apple's accessibility audit now runs on 26 screen views, in normal text and in dark mode with very large text. The pictures it takes were also looked at one by one.

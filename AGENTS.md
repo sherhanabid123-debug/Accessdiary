@@ -120,6 +120,7 @@ The app should feel like Mail, Notes or Settings, so nobody has to learn it.
 - **Tap areas:** put `.frame(minHeight: 44)` and `.contentShape(Rectangle())` on the button's label. On the button itself they don't make it easier to tap.
 - **Choosing several items:** `FactorSelection` starts with what the stage already has, and the sheet returns the whole list for that kind, not only the new items. Keep each item's `existingID`, or editing would replace saved records. A helper with no saved answer shows "Not Recorded".
 - **Add Next Stage** suggests the next stage after the last one (`suggestedStage`), never an earlier one.
+- **Summary and PDF:** an unanswered detail is "Not Recorded" or left out, never a default. `exportKeepsUnknownsUnknown` guards it.
 - **PDF colours are fixed,** because system label colours turn white in dark mode.
 - **A generated PDF is cleared** when any export option changes.
 - **Sample dates** are calculated so weekdays match the sample notes.
@@ -157,9 +158,10 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | 5a. Guided three-minute story | Done, awaiting the owner's review |
 | 5b. Final app icon | Postponed by the owner. A temporary icon they supplied is in place. |
 | 6a. Accessibility audit and fixes in the simulator | Done, awaiting the owner's review |
+| Finishing pass: summary, PDF, editing places and goals, Erase All | Done, awaiting the owner's review |
 | 6b. VoiceOver, Airplane Mode, camera and PDF on a real iPhone | Next, by the owner, using `TESTING.md` |
 | 6c. Feedback from 3 to 5 people | Not started |
 
-**Known issues:** Erase All keeps the equipment typed in Settings.
+**Known issues:** none recorded.
 
 Update this table, the changelog and the open question whenever a step is finished.

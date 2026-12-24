@@ -96,7 +96,7 @@ struct PlacesTabView: View {
                 }
             }
             .sheet(isPresented: $showingAddPlace) {
-                AddPlaceSheet()
+                PlaceSheet()
             }
         }
     }
@@ -233,14 +233,24 @@ struct PlaceRow: View {
     }
 }
 
-private struct AddPlaceSheet: View {
+/// Adds a place, or edits one the person added.
+struct PlaceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
-    @State private var name: String = ""
-    @State private var category: PlaceCategory = .other
-    @State private var notes: String = ""
+    private let editing: Place?
+
+    @State private var name: String
+    @State private var category: PlaceCategory
+    @State private var notes: String
     @State private var saveErrorMessage: String?
+
+    init(editing: Place? = nil) {
+        self.editing = editing
+        _name = State(initialValue: editing?.name ?? "")
+        _category = State(initialValue: editing?.category ?? .other)
+        _notes = State(initialValue: editing?.notes ?? "")
+    }
 
     var body: some View {
         NavigationStack {
@@ -256,31 +266,14 @@ private struct AddPlaceSheet: View {
                         .lineLimit(2...4)
                 }
             }
-            .navigationTitle("New Place")
+            .navigationTitle(editing == nil ? "New Place" : "Edit Place")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !trimmed.isEmpty else { return }
-                        let place = Place(
-                            name: trimmed,
-                            category: category,
-                            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
-                            isSampleData: false
-                        )
-                        modelContext.insert(place)
-                        do {
-                            try modelContext.save()
-                            dismiss()
-                        } catch {
-                            modelContext.delete(place)
-                            saveErrorMessage = error.localizedDescription
-                        }
-                    }
+                    Button("Save", action: save)
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
@@ -292,6 +285,24 @@ private struct AddPlaceSheet: View {
             } message: {
                 Text(saveErrorMessage ?? "")
             }
+        }
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let place = editing ?? Place(name: trimmed, isSampleData: false)
+        if editing == nil { modelContext.insert(place) }
+        place.name = trimmed
+        place.category = category
+        place.notes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        place.updatedAt = Date()
+        do {
+            try modelContext.save()
+            dismiss()
+        } catch {
+            modelContext.rollback()
+            saveErrorMessage = error.localizedDescription
         }
     }
 }

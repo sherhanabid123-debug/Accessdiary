@@ -23,7 +23,8 @@ enum ConsultationPDFExporter {
 
     static func exportPDF(from report: ConsultationReport) async throws -> URL {
         try await Task.detached(priority: .userInitiated) {
-            let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792) // US Letter
+            let usesLetter = Locale.current.measurementSystem == .us
+            let pageRect = CGRect(origin: .zero, size: usesLetter ? CGSize(width: 612, height: 792) : CGSize(width: 595, height: 842))
             let margin: CGFloat = 44
             let contentWidth = pageRect.width - margin * 2
 
@@ -35,14 +36,25 @@ enum ConsultationPDFExporter {
                 let bodyColor = UIColor.black
                 let secondaryColor = UIColor(white: 0.33, alpha: 1)
 
+                var pageNumber = 0
+
+                func beginPage() {
+                    context.beginPage()
+                    pageNumber += 1
+                    y = margin
+                    NSString(string: "Page \(pageNumber)").draw(
+                        at: CGPoint(x: margin, y: pageRect.height - margin + 12),
+                        withAttributes: [.font: UIFont.systemFont(ofSize: 9), .foregroundColor: secondaryColor]
+                    )
+                }
+
                 func beginNewPageIfNeeded(neededHeight: CGFloat) {
                     if y + neededHeight > pageRect.height - margin {
-                        context.beginPage()
-                        y = margin
+                        beginPage()
                     }
                 }
 
-                func drawText(_ text: String, font: UIFont, color: UIColor = bodyColor, spacingAfter: CGFloat = 6, indent: CGFloat = 0) {
+                func drawText(_ text: String, font: UIFont, color: UIColor = bodyColor, spacingAfter: CGFloat = 6, indent: CGFloat = 0, keepWithNext: CGFloat = 0) {
                     let paragraph = NSMutableParagraphStyle()
                     paragraph.lineBreakMode = .byWordWrapping
                     paragraph.lineSpacing = 2
@@ -58,7 +70,15 @@ enum ConsultationPDFExporter {
                         attributes: attributes,
                         context: nil
                     )
-                    beginNewPageIfNeeded(neededHeight: bounding.height + spacingAfter)
+                    // A note longer than a whole page is split, or its end would be lost.
+                    if bounding.height > pageRect.height - margin * 2 {
+                        let middle = text.index(text.startIndex, offsetBy: text.count / 2)
+                        let split = text[..<middle].lastIndex(where: \.isWhitespace) ?? middle
+                        drawText(String(text[..<split]), font: font, color: color, spacingAfter: 0, indent: indent)
+                        drawText(String(text[split...].drop(while: \.isWhitespace)), font: font, color: color, spacingAfter: spacingAfter, indent: indent)
+                        return
+                    }
+                    beginNewPageIfNeeded(neededHeight: bounding.height + spacingAfter + keepWithNext)
                     NSString(string: text).draw(
                         in: CGRect(x: margin + indent, y: y, width: contentWidth - indent, height: bounding.height + 2),
                         withAttributes: attributes
@@ -66,50 +86,59 @@ enum ConsultationPDFExporter {
                     y += ceil(bounding.height) + spacingAfter
                 }
 
-                context.beginPage()
+                beginPage()
 
                 let dateFormatter = DateFormatter()
                 dateFormatter.dateStyle = .medium
                 dateFormatter.timeStyle = .none
 
-                let teal = UIColor(red: 0.05, green: 0.44, blue: 0.44, alpha: 1)
+                let headingColor = UIColor(red: 0.00, green: 0.32, blue: 0.70, alpha: 1)
 
-                drawText("AccessDiary — Personal Experience & Rehabilitation Summary", font: .systemFont(ofSize: 20, weight: .bold), color: teal, spacingAfter: 4)
-                drawText("Generated on \(dateFormatter.string(from: report.generatedAt)) • Stored and exported offline", font: .systemFont(ofSize: 10, weight: .medium), color: secondaryColor, spacingAfter: 10)
+                drawText("AccessDiary Summary", font: .systemFont(ofSize: 20, weight: .bold), color: headingColor, spacingAfter: 4)
+                drawText("Made on \(dateFormatter.string(from: report.generatedAt)), on this person's own device", font: .systemFont(ofSize: 10, weight: .medium), color: secondaryColor, spacingAfter: 10)
                 drawText(report.disclaimer, font: .italicSystemFont(ofSize: 10), color: secondaryColor, spacingAfter: 16)
 
                 if !report.goals.isEmpty {
-                    drawText("Personal Functional Goals", font: .systemFont(ofSize: 15, weight: .bold), color: teal, spacingAfter: 8)
+                    drawText("Personal Goals", font: .systemFont(ofSize: 15, weight: .bold), color: headingColor, spacingAfter: 8, keepWithNext: 40)
                     for goal in report.goals {
                         let placeSuffix = goal.relatedPlaceName.map { " (\($0))" } ?? ""
                         drawText("• \(goal.isSample ? "[Sample] " : "")\(goal.title) — \(goal.statusLabel)\(placeSuffix)", font: .systemFont(ofSize: 11, weight: .semibold), spacingAfter: 3)
                         if !goal.preferredStrategy.isEmpty {
-                            drawText("Preferred strategy: \(goal.preferredStrategy)", font: .systemFont(ofSize: 10), color: secondaryColor, spacingAfter: 6, indent: 12)
+                            drawText("How: \(goal.preferredStrategy)", font: .systemFont(ofSize: 10), color: secondaryColor, spacingAfter: 6, indent: 12)
                         }
                     }
                     y += 8
                 }
 
                 for section in report.placeSections {
-                    drawText("\(section.placeName) (\(section.categoryName))", font: .systemFont(ofSize: 16, weight: .bold), color: teal, spacingAfter: 6)
+                    drawText("\(section.placeName) (\(section.categoryName))", font: .systemFont(ofSize: 16, weight: .bold), color: headingColor, spacingAfter: 6, keepWithNext: 110)
 
                     for warning in section.uncertainWarnings {
-                        drawText("Support Note: \(warning)", font: .systemFont(ofSize: 10.5, weight: .semibold), color: UIColor(red: 0.72, green: 0.38, blue: 0.04, alpha: 1), spacingAfter: 6, indent: 8)
+                        drawText("Support Note: \(warning)", font: .systemFont(ofSize: 10.5, weight: .semibold), color: UIColor(red: 0.58, green: 0.31, blue: 0.02, alpha: 1), spacingAfter: 6, indent: 8)
+                    }
+
+                    if section.visits.isEmpty {
+                        drawText("No visits recorded yet.", font: .systemFont(ofSize: 10), color: secondaryColor, indent: 8)
                     }
 
                     for visit in section.visits {
-                        drawText("\(visit.isSample ? "[Sample] " : "")\(visit.title) — \(dateFormatter.string(from: visit.visitedAt))", font: .systemFont(ofSize: 13, weight: .semibold), spacingAfter: 4)
-                        var meta: [String] = ["Energy: \(visit.energyContextLabel)"]
+                        drawText("\(visit.isSample ? "[Sample] " : "")\(visit.title) — \(dateFormatter.string(from: visit.visitedAt))", font: .systemFont(ofSize: 13, weight: .semibold), spacingAfter: 4, keepWithNext: 60)
+                        var meta: [String] = []
                         if !visit.mobilityAidSummary.isEmpty {
-                            meta.insert("Context: \(visit.mobilityAidSummary)", at: 0)
+                            meta.append("Equipment: \(visit.mobilityAidSummary)")
                         }
-                        drawText(meta.joined(separator: "  •  "), font: .systemFont(ofSize: 10), color: secondaryColor, spacingAfter: 4, indent: 8)
+                        if !visit.energyContextLabel.isEmpty {
+                            meta.append("Energy: \(visit.energyContextLabel)")
+                        }
+                        if !meta.isEmpty {
+                            drawText(meta.joined(separator: "  •  "), font: .systemFont(ofSize: 10), color: secondaryColor, spacingAfter: 4, indent: 8)
+                        }
                         if !visit.contextNote.isEmpty {
                             drawText("Conditions: \(visit.contextNote)", font: .systemFont(ofSize: 10), color: secondaryColor, spacingAfter: 6, indent: 8)
                         }
 
                         for enc in visit.encounters {
-                            drawText("• \(enc.stageName): \(enc.activityAttempted) [\(enc.outcomeLabel)]", font: .systemFont(ofSize: 11, weight: .semibold), spacingAfter: 3, indent: 8)
+                            drawText("• \(enc.stageName): \(enc.activityAttempted) [\(enc.outcomeLabel)]", font: .systemFont(ofSize: 11, weight: .semibold), spacingAfter: 3, indent: 8, keepWithNext: 30)
                             if !enc.barriers.isEmpty {
                                 drawText("Barriers: \(enc.barriers.joined(separator: "; "))", font: .systemFont(ofSize: 10), color: UIColor(red: 0.75, green: 0.22, blue: 0.17, alpha: 1), spacingAfter: 2, indent: 18)
                             }
@@ -142,7 +171,8 @@ enum ConsultationPDFExporter {
                 }
             }
 
-            let fileName = "\(filePrefix)\(Int(Date().timeIntervalSince1970)).pdf"
+            let day = report.generatedAt.formatted(.iso8601.year().month().day())
+            let fileName = "\(filePrefix)\(day).pdf"
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
             try data.write(to: url, options: .atomic)
             return url
