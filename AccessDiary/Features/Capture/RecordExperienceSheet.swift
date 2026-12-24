@@ -26,6 +26,10 @@ struct DraftEncounter: Identifiable {
 }
 
 extension DraftEncounter {
+    var hasOptionalDetails: Bool {
+        !photos.isEmpty || !notes.isEmpty || !futureConsideration.isEmpty
+    }
+
     init(existing encounter: Encounter) {
         self.init(
             existingID: encounter.id,
@@ -58,6 +62,13 @@ extension DraftEncounter {
     }
 }
 
+/// Which stage something is being added to, and whether it helped or was difficult.
+private struct FactorRequest: Identifiable {
+    let id = UUID()
+    let stageID: UUID
+    let kind: FactorKind
+}
+
 struct RecordExperienceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -81,14 +92,14 @@ struct RecordExperienceSheet: View {
     @State private var energyContext: EnergyContext = .unspecified
     @State private var visitContextNote: String = ""
     @State private var isVisitContextExpanded: Bool = false
+    /// Stages whose optional fields are open.
+    @State private var expandedStageIDs: Set<UUID> = []
 
     @State private var stages: [DraftEncounter] = [
         DraftEncounter(journeyStage: .entrance)
     ]
 
-    @State private var activeFactorStageID: UUID?
-    @State private var initialFactorKind: FactorKind = .barrier
-    @State private var showingFactorSheet: Bool = false
+    @State private var factorRequest: FactorRequest?
 
     @State private var activePhotoStageID: UUID?
     @State private var selectedPhotoItem: PhotosPickerItem?
@@ -107,6 +118,8 @@ struct RecordExperienceSheet: View {
 
         let drafts = visit.orderedEncounters.map(DraftEncounter.init(existing:))
         _stages = State(initialValue: drafts.isEmpty ? [DraftEncounter(journeyStage: .general)] : drafts)
+        // What was already written must be visible when editing.
+        _expandedStageIDs = State(initialValue: Set(drafts.filter(\.hasOptionalDetails).map(\.id)))
         _isJourneyMode = State(initialValue: drafts.count > 1 || drafts.contains { $0.journeyStage != .general })
         _selectedPlaceID = State(initialValue: visit.place?.id)
         _visitTitle = State(initialValue: visit.title)
@@ -116,7 +129,7 @@ struct RecordExperienceSheet: View {
         _visitContextNote = State(initialValue: visit.contextNote)
     }
 
-    /// Switching a saved journey to Quick Moment would drop its other stages, so the choice is hidden.
+    /// Switching a saved journey to One Moment would drop its other stages, so the choice is hidden.
     private var canChangeCaptureStyle: Bool {
         (editingVisit?.encounters.count ?? 0) <= 1
     }
@@ -148,10 +161,10 @@ struct RecordExperienceSheet: View {
                 if isJourneyMode {
                     Section {
                         Button {
-                            let nextStage = suggestedNextStage()
+                            let nextStage = Self.suggestedStage(after: stages.map(\.journeyStage))
                             stages.append(DraftEncounter(journeyStage: nextStage))
                         } label: {
-                            Label("Add Another Journey Stage", systemImage: "plus.circle.fill")
+                            Label("Add Next Stage", systemImage: "plus.circle.fill")
                                 .font(.headline)
                                 .frame(maxWidth: .infinity, minHeight: 44)
                         }
@@ -160,7 +173,7 @@ struct RecordExperienceSheet: View {
 
                 visitContextSection
             }
-            .navigationTitle(editingVisit == nil ? "Record Experience" : "Edit Visit")
+            .navigationTitle(editingVisit == nil ? "Record a Visit" : "Edit Visit")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -211,15 +224,15 @@ struct RecordExperienceSheet: View {
                     selectedPhotoItem = nil
                 }
             }
-            .sheet(isPresented: $showingFactorSheet) {
-                FactorPickerSheet(initialKind: initialFactorKind) { factor in
-                    if let id = activeFactorStageID,
-                       let idx = stages.firstIndex(where: { $0.id == id }) {
+            // Passing the request itself, because separate state could still hold the previous kind when the sheet opens.
+            .sheet(item: $factorRequest) { request in
+                FactorPickerSheet(kind: request.kind) { factor in
+                    if let idx = stages.firstIndex(where: { $0.id == request.stageID }) {
                         stages[idx].factors.append(factor)
                     }
                 }
             }
-            .alert("Could Not Save Experience", isPresented: .init(
+            .alert("Could Not Save Visit", isPresented: .init(
                 get: { errorMessage != nil },
                 set: { if !$0 { errorMessage = nil } }
             )) {
@@ -232,14 +245,14 @@ struct RecordExperienceSheet: View {
 
     private var modeSection: some View {
         Section {
-            Picker("Capture Style", selection: $isJourneyMode) {
-                Text("Quick Moment").tag(false)
-                Text("Multi-Stage Journey").tag(true)
+            Picker("What to Record", selection: $isJourneyMode) {
+                Text("One Moment").tag(false)
+                Text("Whole Visit").tag(true)
             }
             .pickerStyle(.segmented)
 
             Text(isJourneyMode
-                 ? "Connect stages like Parking → Entrance → Rest Area → Exit for Journey Replay."
+                 ? "Go stage by stage, such as parking, entrance, then exit."
                  : "Record one thing that was difficult, or that helped.")
                 .font(.footnote)
                 .foregroundStyle(AccessTheme.secondaryText)
@@ -247,25 +260,32 @@ struct RecordExperienceSheet: View {
     }
 
     private var placeSection: some View {
-        Section("Place") {
+        Section {
             if !places.isEmpty {
-                Toggle("Add a New Place", isOn: $creatingNewPlace)
-            }
-
-            if creatingNewPlace || places.isEmpty {
-                TextField("Place name (e.g., Central Station)", text: $newPlaceName)
-                Picker("Category", selection: $newPlaceCategory) {
-                    ForEach(PlaceCategory.allCases) { category in
-                        Label(category.displayName, systemImage: category.symbolName).tag(category)
+                Picker("Where", selection: Binding<UUID?>(
+                    get: { creatingNewPlace ? nil : selectedPlaceID },
+                    set: { choice in
+                        creatingNewPlace = choice == nil
+                        if let choice { selectedPlaceID = choice }
                     }
-                }
-            } else {
-                Picker("Saved Place", selection: $selectedPlaceID) {
+                )) {
+                    Text("New Place").tag(UUID?.none)
                     ForEach(places) { place in
                         Text(place.name).tag(Optional(place.id))
                     }
                 }
             }
+
+            if creatingNewPlace || places.isEmpty {
+                TextField("Name of the place", text: $newPlaceName)
+                Picker("Kind of Place", selection: $newPlaceCategory) {
+                    ForEach(PlaceCategory.allCases) { category in
+                        Label(category.displayName, systemImage: category.symbolName).tag(category)
+                    }
+                }
+            }
+
+            DatePicker("When", selection: $visitedAt, displayedComponents: [.date, .hourAndMinute])
         }
     }
 
@@ -283,7 +303,7 @@ struct RecordExperienceSheet: View {
             parts.append(energyContext.displayName)
         }
         if parts.isEmpty {
-            return "Label, date & time, equipment, energy, conditions"
+            return "Title, equipment, energy, conditions"
         }
         return parts.joined(separator: " • ")
     }
@@ -304,19 +324,18 @@ struct RecordExperienceSheet: View {
                     }
                 )
             ) {
-                TextField("Visit label (e.g., Tuesday clinic visit)", text: $visitTitle)
-                DatePicker("Date", selection: $visitedAt, displayedComponents: [.date, .hourAndMinute])
-                TextField("Equipment or mobility aid used (e.g., KAFOs + cane)", text: $mobilityAidSummary)
-                Picker("Energy Context", selection: $energyContext) {
+                TextField("Title (e.g., Tuesday clinic visit)", text: $visitTitle)
+                TextField("Equipment used (e.g., cane)", text: $mobilityAidSummary)
+                Picker("Energy", selection: $energyContext) {
                     ForEach(EnergyContext.allCases) { item in
                         Label(item.displayName, systemImage: item.symbolName).tag(item)
                     }
                 }
-                TextField("Surrounding conditions (weather, crowds, timing)", text: $visitContextNote, axis: .vertical)
+                TextField("Conditions (e.g., rain, crowds)", text: $visitContextNote, axis: .vertical)
                     .lineLimit(1...3)
             } label: {
                 VStack(alignment: .leading, spacing: Space.xs) {
-                    Text("Visit Context (Optional)")
+                    Text("About This Visit (Optional)")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                     Text(visitContextSummary)
@@ -326,7 +345,7 @@ struct RecordExperienceSheet: View {
                 }
                 .padding(.vertical, 2)
                 .accessibilityElement(children: .combine)
-                .accessibilityHint("Expands optional visit label, date, equipment, energy, and conditions fields.")
+                .accessibilityHint("Shows optional title, equipment, energy, and conditions fields.")
             }
         }
     }
@@ -344,153 +363,136 @@ struct RecordExperienceSheet: View {
                     }
 
                     if stages.count > 1 {
-                        HStack(spacing: Space.xs) {
-                            Button {
+                        Menu {
+                            Button("Move Up", systemImage: "arrow.up") {
                                 stages.swapAt(index, index - 1)
-                            } label: {
-                                Image(systemName: "arrow.up.circle")
-                                    .frame(minWidth: 44, minHeight: 44)
                             }
                             .disabled(index == 0)
-                            .accessibilityLabel("Move stage up")
-
-                            Button {
+                            Button("Move Down", systemImage: "arrow.down") {
                                 stages.swapAt(index, index + 1)
-                            } label: {
-                                Image(systemName: "arrow.down.circle")
-                                    .frame(minWidth: 44, minHeight: 44)
                             }
                             .disabled(index == stages.count - 1)
-                            .accessibilityLabel("Move stage down")
-
-                            Button(role: .destructive) {
+                            Button("Remove Stage", systemImage: "trash", role: .destructive) {
                                 stages.remove(at: index)
-                            } label: {
-                                Image(systemName: "trash.circle")
-                                    .frame(minWidth: 44, minHeight: 44)
                             }
-                            .accessibilityLabel("Remove stage")
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .font(.title3)
+                                .frame(minWidth: 44, minHeight: 44)
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel("Stage \(index + 1) options")
                     }
                 }
             }
 
-            TextField("What were you trying to do? (Required)", text: $stages[index].activityAttempted, axis: .vertical)
+            TextField("What were you trying to do?", text: $stages[index].activityAttempted, axis: .vertical)
                 .lineLimit(1...3)
 
-            Picker("Activity Area", selection: $stages[index].activityCategory) {
-                ForEach(ActivityCategory.allCases) { category in
-                    Label(category.displayName, systemImage: category.symbolName).tag(category)
-                }
-            }
-
-            Picker("What Happened?", selection: $stages[index].outcome) {
+            Picker("How Did It Go?", selection: $stages[index].outcome) {
                 ForEach(EncounterOutcome.allCases) { outcome in
                     Label(outcome.displayName, systemImage: outcome.symbolName).tag(outcome)
                 }
             }
 
             if stages[index].outcome == .completedWithHumanSupport {
-                Label("Remember to note the person's help as a facilitator below so AccessDiary flags whether it may be available next time.", systemImage: "info.circle.fill")
+                Label("Add who helped below, so you're reminded they may not be there next time.", systemImage: "info.circle.fill")
                     .font(.footnote)
                     .foregroundStyle(AccessTheme.uncertain)
             }
 
-            VStack(alignment: .leading, spacing: Space.s) {
-                Text("What made it difficult or helped?")
-                    .font(.footnote)
-                    .foregroundStyle(AccessTheme.secondaryText)
-
-                // Factors list
-                ForEach(stages[index].factors) { factor in
-                    FactorChipView(
-                        kind: factor.kind,
-                        label: factor.label,
-                        domain: factor.domain,
-                        dependability: factor.dependability
-                    ) {
-                        stages[index].factors.removeAll { $0.id == factor.id }
-                    }
-                }
-
-                AccessibilityAdaptiveStack(spacing: Space.m) {
-                    Button {
-                        activeFactorStageID = stageID
-                        initialFactorKind = .barrier
-                        showingFactorSheet = true
-                    } label: {
-                        Label("Add Barrier", systemImage: "exclamationmark.triangle")
-                            .labelStyle(CompactLabelStyle())
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(AccessTheme.barrier)
-
-                    Button {
-                        activeFactorStageID = stageID
-                        initialFactorKind = .facilitator
-                        showingFactorSheet = true
-                    } label: {
-                        Label("Add Facilitator", systemImage: "hand.thumbsup")
-                            .labelStyle(CompactLabelStyle())
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(AccessTheme.facilitator)
+            ForEach(stages[index].factors) { factor in
+                FactorChipView(
+                    kind: factor.kind,
+                    label: factor.label,
+                    domain: factor.domain,
+                    dependability: factor.dependability
+                ) {
+                    stages[index].factors.removeAll { $0.id == factor.id }
                 }
             }
-            .padding(.vertical, 2)
 
-            // Photos
-            ForEach(Array(stages[index].photos.enumerated()), id: \.element.id) { photoIndex, photo in
-                VStack(alignment: .leading, spacing: Space.s) {
-                    if let uiImage = UIImage(data: photo.imageData) {
-                        Image(uiImage: uiImage)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(maxHeight: 150)
-                            .clipShape(RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius))
-                            .accessibilityLabel(
-                                photo.accessibilityDescription.isEmpty
-                                ? (photo.caption.isEmpty ? "Attached environmental photo" : photo.caption)
-                                : photo.accessibilityDescription
-                            )
+            addFactorButton("Add What Was Difficult", kind: .barrier, stageID: stageID)
+            addFactorButton("Add What Helped", kind: .facilitator, stageID: stageID)
+
+            DisclosureGroup(isExpanded: Binding(
+                get: { expandedStageIDs.contains(stageID) },
+                set: { isOpen in
+                    withAnimation(reduceMotion ? nil : AccessTheme.motion) {
+                        if isOpen {
+                            expandedStageIDs.insert(stageID)
+                        } else {
+                            expandedStageIDs.remove(stageID)
+                        }
                     }
-                    TextField("Caption (optional)", text: $stages[index].photos[photoIndex].caption)
-                    TextField("Photo description for VoiceOver", text: $stages[index].photos[photoIndex].accessibilityDescription)
+                }
+            )) {
+                ForEach(Array(stages[index].photos.enumerated()), id: \.element.id) { photoIndex, photo in
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        if let uiImage = UIImage(data: photo.imageData) {
+                            Image(uiImage: uiImage)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(maxHeight: 150)
+                                .clipShape(RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius))
+                                .accessibilityLabel(
+                                    photo.accessibilityDescription.isEmpty
+                                    ? (photo.caption.isEmpty ? "Attached photo" : photo.caption)
+                                    : photo.accessibilityDescription
+                                )
+                        }
+                        TextField("Caption (optional)", text: $stages[index].photos[photoIndex].caption)
+                        TextField("Photo description for VoiceOver", text: $stages[index].photos[photoIndex].accessibilityDescription)
+                            .font(.footnote)
+                        Button("Remove Photo", role: .destructive) {
+                            stages[index].photos.remove(at: photoIndex)
+                        }
                         .font(.footnote)
-                    Button("Remove Photo", role: .destructive) {
-                        stages[index].photos.remove(at: photoIndex)
                     }
-                    .font(.footnote)
                 }
+
+                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+                    Label(isProcessingPhoto ? "Processing Photo..." : "Add Photo", systemImage: "photo.badge.plus")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .simultaneousGesture(TapGesture().onEnded {
+                    activePhotoStageID = stageID
+                })
+
+                TextField("Notes", text: $stages[index].notes, axis: .vertical)
+                    .lineLimit(2...4)
+
+                TextField("Remember for next time", text: $stages[index].futureConsideration, axis: .vertical)
+                    .lineLimit(1...3)
+
+                Picker("Kind of Activity", selection: $stages[index].activityCategory) {
+                    ForEach(ActivityCategory.allCases) { category in
+                        Label(category.displayName, systemImage: category.symbolName).tag(category)
+                    }
+                }
+            } label: {
+                Text("Photo, Notes & Reminder (Optional)")
+                    .font(.subheadline.weight(.semibold))
             }
-
-            PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                Label(isProcessingPhoto ? "Processing Photo..." : "Attach Photo from Library", systemImage: "photo.badge.plus")
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            }
-            .simultaneousGesture(TapGesture().onEnded {
-                activePhotoStageID = stageID
-            })
-
-            TextField("Notes about what happened", text: $stages[index].notes, axis: .vertical)
-                .lineLimit(2...4)
-
-            TextField("What to remember before next time", text: $stages[index].futureConsideration, axis: .vertical)
-                .lineLimit(1...3)
         } header: {
-            Text(isJourneyMode ? "Stage \(index + 1): \(stages[index].journeyStage.displayName)" : "Experience Details")
+            Text(isJourneyMode ? "Stage \(index + 1)" : "What Happened")
         }
     }
 
-    private func suggestedNextStage() -> JourneyStage {
+    private func addFactorButton(_ title: String, kind: FactorKind, stageID: UUID) -> some View {
+        Button {
+            factorRequest = FactorRequest(stageID: stageID, kind: kind)
+        } label: {
+            Label(title, systemImage: "plus.circle.fill")
+                .frame(minHeight: 32)
+        }
+    }
+
+    /// The next unused stage after the last one, so a visit isn't sent backwards from the entrance to parking.
+    static func suggestedStage(after used: [JourneyStage]) -> JourneyStage {
         let sequence: [JourneyStage] = [.parking, .pathway, .entrance, .interior, .activityArea, .restArea, .exit]
-        let used = Set(stages.map(\.journeyStage))
-        return sequence.first(where: { !used.contains($0) }) ?? .activityArea
+        let start = used.last.flatMap(sequence.firstIndex).map { $0 + 1 } ?? 0
+        return sequence[start...].first { !used.contains($0) } ?? .activityArea
     }
 
     static func defaultPlaceSelection(from places: [Place]) -> (selectedPlaceID: UUID?, creatingNewPlace: Bool) {

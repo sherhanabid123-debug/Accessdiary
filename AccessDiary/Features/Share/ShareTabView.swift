@@ -2,8 +2,7 @@ import AccessDiaryCore
 import SwiftData
 import SwiftUI
 
-struct RehabPrivacyTabView: View {
-    @Environment(\.modelContext) private var modelContext
+struct ShareTabView: View {
     @Environment(AppPreferences.self) private var preferences
 
     @Query(sort: \Place.name) private var places: [Place]
@@ -18,8 +17,7 @@ struct RehabPrivacyTabView: View {
     @State private var exportedPDFURL: URL?
     @State private var markdownPreviewText: String?
     @State private var isExportingPDF: Bool = false
-    @State private var statusBannerMessage: String?
-    @State private var showingEraseConfirmation: Bool = false
+    @State private var exportErrorMessage: String?
 
     private var hasSampleData: Bool {
         places.contains(where: \.isSampleData) || goals.contains(where: \.isSampleData)
@@ -46,16 +44,11 @@ struct RehabPrivacyTabView: View {
     }
 
     var body: some View {
-        @Bindable var prefs = preferences
-
         NavigationStack {
             Form {
                 rehabExportSection
-                privacyGuaranteeSection
-                preferencesSection(prefs: prefs)
-                sampleDataAndStorageSection
             }
-            .navigationTitle("Rehab & Privacy")
+            .navigationTitle("Share")
             // A PDF made from earlier choices or records must not stay shareable after they change.
             .onAppear { exportedPDFURL = nil }
             .onChange(of: excludedPlaceIDs) { _, _ in exportedPDFURL = nil }
@@ -68,17 +61,13 @@ struct RehabPrivacyTabView: View {
             )) { payload in
                 SummaryPreviewSheet(text: payload.text)
             }
-            .confirmationDialog(
-                "Erase All Local AccessDiary Data?",
-                isPresented: $showingEraseConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button("Delete All Places, Visits & Goals", role: .destructive) {
-                    eraseAllData()
-                }
-                Button("Cancel", role: .cancel) {}
+            .alert("Could Not Create PDF", isPresented: .init(
+                get: { exportErrorMessage != nil },
+                set: { if !$0 { exportErrorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
             } message: {
-                Text("This permanently deletes all records stored on this device. This cannot be undone.")
+                Text(exportErrorMessage ?? "")
             }
         }
     }
@@ -86,10 +75,12 @@ struct RehabPrivacyTabView: View {
     @ViewBuilder
     private var rehabExportSection: some View {
         if places.isEmpty {
-            Section("Consultation Summary") {
-                Text("Add at least one place and visit to generate a rehabilitation summary.")
-                    .foregroundStyle(AccessTheme.secondaryText)
-            }
+            ContentUnavailableView(
+                "Nothing to Share Yet",
+                systemImage: "square.and.arrow.up",
+                description: Text("Record a visit first. Then you can make a summary for a therapist or carer.")
+            )
+            .listRowBackground(Color.clear)
         } else {
             Section {
                 ForEach(exportablePlaces) { place in
@@ -112,7 +103,10 @@ struct RehabPrivacyTabView: View {
                     }
                 }
             } header: {
-                Text("Places to Share")
+                Text("Make a summary of these places for a therapist or carer.")
+                    .font(.subheadline)
+                    .foregroundStyle(AccessTheme.secondaryText)
+                    .textCase(nil)
             }
 
             Section("Also Include") {
@@ -135,7 +129,7 @@ struct RehabPrivacyTabView: View {
                         .buttonStyle(.borderedProminent)
                     } else {
                         Button(action: generatePDF) {
-                            exportLabel(isExportingPDF ? "Creating PDF…" : "Create PDF Summary", symbol: "doc.richtext")
+                            exportLabel(isExportingPDF ? "Creating PDF…" : "Create PDF", symbol: "doc.richtext")
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(chosenPlaces.isEmpty || isExportingPDF)
@@ -153,7 +147,7 @@ struct RehabPrivacyTabView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             } footer: {
-                Text("You choose exactly what to share with physiotherapists, occupational therapists, or caregivers. Summaries are made on this iPhone, without a network connection.")
+                Text("Made on this iPhone. Nothing leaves it until you choose to share.")
             }
         }
     }
@@ -163,77 +157,6 @@ struct RehabPrivacyTabView: View {
             .labelStyle(CompactLabelStyle())
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: 44)
-    }
-
-    private var privacyGuaranteeSection: some View {
-        Section("Privacy & Offline Design") {
-            Label("100% On-Device Storage", systemImage: "lock.shield.fill")
-            Text("AccessDiary requires no internet connection, no account, and no cloud database. Photos, notes, and places stay privately on your iPhone unless you explicitly export them.")
-                .font(.footnote)
-                .foregroundStyle(AccessTheme.secondaryText)
-        }
-    }
-
-    private func preferencesSection(prefs: AppPreferences) -> some View {
-        Section("Capture & Accessibility Preferences") {
-            Picker("Default Capture Mode", selection: Binding(
-                get: { prefs.defaultCaptureMode },
-                set: { prefs.defaultCaptureMode = $0 }
-            )) {
-                ForEach(DefaultCaptureMode.allCases) { mode in
-                    Text(mode.displayName).tag(mode)
-                }
-            }
-
-            TextField(
-                "Default mobility aid note (e.g., KAFOs + cane)",
-                text: Binding(
-                    get: { prefs.defaultMobilityContext },
-                    set: { prefs.defaultMobilityContext = $0 }
-                )
-            )
-
-            Toggle("Haptic Confirmation on Save", isOn: Binding(
-                get: { prefs.hapticsEnabled },
-                set: { prefs.hapticsEnabled = $0 }
-            ))
-        }
-    }
-
-    private var sampleDataAndStorageSection: some View {
-        Section {
-            if let statusBannerMessage {
-                Text(statusBannerMessage)
-                    .font(.footnote)
-                    .foregroundStyle(AccessTheme.primary)
-            }
-
-            if hasSampleData {
-                Button("Remove Sample Data (Keep My Records)") {
-                    do {
-                        try SampleDataSeeder.clearSampleData(context: modelContext)
-                        statusBannerMessage = "Sample data removed. Your own records remain untouched."
-                    } catch {
-                        statusBannerMessage = "Could not remove sample data: \(error.localizedDescription)"
-                    }
-                }
-            } else {
-                Button("Load Sample Story for Exploration") {
-                    do {
-                        try SampleDataSeeder.resetSampleData(context: modelContext)
-                        statusBannerMessage = "Sample story loaded."
-                    } catch {
-                        statusBannerMessage = "Could not load sample data: \(error.localizedDescription)"
-                    }
-                }
-            }
-
-            Button("Erase All Local Data", role: .destructive) {
-                showingEraseConfirmation = true
-            }
-        } header: {
-            Text("Data Management")
-        }
     }
 
     private func buildCurrentReport() -> ConsultationReport {
@@ -255,24 +178,10 @@ struct RehabPrivacyTabView: View {
                 let url = try await ConsultationPDFExporter.exportPDF(from: report)
                 exportedPDFURL = url
                 HapticsService.success(enabled: preferences.hapticsEnabled)
-                statusBannerMessage = "PDF ready to share below."
+                AccessibilityNotification.Announcement("PDF ready to share").post()
             } catch {
-                statusBannerMessage = "PDF generation failed: \(error.localizedDescription)"
+                exportErrorMessage = error.localizedDescription
             }
-        }
-    }
-
-    private func eraseAllData() {
-        do {
-            for goal in goals { modelContext.delete(goal) }
-            for place in places { modelContext.delete(place) }
-            let remainingVisits = try modelContext.fetch(FetchDescriptor<Visit>())
-            for visit in remainingVisits { modelContext.delete(visit) }
-            try modelContext.save()
-            exportedPDFURL = nil
-            statusBannerMessage = "All local data erased."
-        } catch {
-            statusBannerMessage = "Failed to erase data: \(error.localizedDescription)"
         }
     }
 }

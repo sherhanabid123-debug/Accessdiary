@@ -3,8 +3,8 @@ import SwiftUI
 enum AppTab: Hashable {
     case journal
     case places
-    case goalsPatterns
-    case rehabPrivacy
+    case goals
+    case share
 }
 
 struct MainTabView: View {
@@ -20,12 +20,12 @@ struct MainTabView: View {
                 PlacesTabView()
             }
 
-            Tab("Goals & Patterns", systemImage: "chart.bar.doc.horizontal.fill", value: .goalsPatterns) {
+            Tab("Goals", systemImage: "target", value: .goals) {
                 GoalsPatternsTabView()
             }
 
-            Tab("Rehab & Privacy", systemImage: "person.text.rectangle.fill", value: .rehabPrivacy) {
-                RehabPrivacyTabView()
+            Tab("Share", systemImage: "square.and.arrow.up", value: .share) {
+                ShareTabView()
             }
         }
         .onAppear {

@@ -89,15 +89,27 @@ These keep every screen looking and moving the same way. The values live in `Acc
 | Long titles | Add `.fixedSize(horizontal: false, vertical: true)` where a title sits beside a badge, or it can be cut off |
 | Icons beside text | `minWidth`, never a fixed `width`, so they don't overlap large text |
 
+### Keep it familiar
+
+The app should feel like Mail, Notes or Settings, so nobody has to learn it.
+
+- **One job per tab:** Journal (record and look back), Places (prepare), Goals (goals and patterns), Share (summaries). Settings opens from the gear in the Journal.
+- **Use standard parts:** grouped lists whose rows open a page, + to add, ••• for edit and delete, a menu for filters. Add a custom control only when it clearly helps, as the stage path in a visit does.
+- **Show the main thing first.** Put optional fields and extra detail one tap away, with a label that says what is there. Don't remove them.
+- **Use everyday words:** "What Helped", not "facilitator"; "May Not Be There", not "uncertain support". Change only display labels. The raw values are saved in people's records.
+- **Reuse** `VisitRow` and `PlaceRow` for visits and places in any list.
+
 ## Behaviour that is easy to break
 
 - **Launch:** `Info.plist` sets the launch screen, and `LaunchLoadingView` copies it exactly. Change both together. Keep `INFOPLIST_FILE` in `project.yml`.
 - **Editing a visit** updates existing records through `RecordExperienceSheet.apply`. Don't delete and recreate them.
 - **Deleting a visit:** `JourneyReplayView` must not read the visit afterwards; `isDeleted` guards this.
 - **`DisclosureGroup` accessibility:** put labels and hints on its label view. On the group itself they replace the text of everything inside.
-- **Journey Replay** shows the visit with `JourneyPathStage`, and `EncounterDetailsView` for one stage or a single moment. Weak points come from `RouteEngine.support`, so Replay and Before You Go always agree. `RouteEngine.supportGap` says what a record leaves out; show it rather than hiding it.
+- **Journey Replay** (titled "Visit" on screen) shows the visit with `JourneyPathStage`, and `EncounterDetailsView` for one stage or a single moment. Weak points come from `RouteEngine.support`, so Replay and Before You Go always agree. `RouteEngine.supportGap` says what a record leaves out; show it rather than hiding it.
 - **Compare Visits** uses `RouteEngine.support` too. Independent and fixed-feature support count as equally dependable, so the comparison never scores the person. A missing detail gives "not enough recorded", never better or worse. Single moments are compared only when their activity areas match.
-- **Don't use `LazyVStack` for the Journal's visits.** It left visible cards out of the VoiceOver order.
+- **Don't use `LazyVStack` for visits.** It left visible cards out of the VoiceOver order. The Journal is now a `List`.
+- **What Helped / What Was Difficult** opens with `.sheet(item:)`. With a separate true/false flag it could open the wrong one.
+- **Add Next Stage** suggests the next stage after the last one (`suggestedStage`), never an earlier one.
 - **PDF colours are fixed,** because system label colours turn white in dark mode.
 - **A generated PDF is cleared** when any export option changes.
 - **Sample dates** are calculated so weekdays match the sample notes.
@@ -126,10 +138,11 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | Interface polish: type, spacing, colour, motion | Done, awaiting the owner's review |
 | 3b. Journey Replay as a path, stage by stage | Done, awaiting the owner's review |
 | 3c. Compare Visits side by side, stage by stage | Done, awaiting the owner's review |
-| 4. Shorter Quick Moment, camera, delete a place | Next |
+| Simpler, more familiar interface | Done, awaiting the owner's review |
+| 4. Camera, delete a place, finish shortening the One Moment form | Next |
 | 5. Guided three-minute story, app icon | Not started. A temporary icon supplied by the owner is in place; the final one is still to be decided. |
 | 6. VoiceOver, offline and real-iPhone testing, tester feedback | Not started |
 
-**Known issues:** tall photos stretch in the PDF; new stages left blank are dropped on save without a message; Erase All leaves old PDFs in temporary storage; photos come only from the library.
+**Known issues:** tall photos stretch in the PDF; new stages left blank are dropped on save without a message; Erase All leaves old PDFs in temporary storage; photos come only from the library; "How Did It Go?" starts on "Done With a Device or Feature", so an untouched form can save an answer the person didn't choose.
 
 Update this table, the changelog and the open question whenever a step is finished.

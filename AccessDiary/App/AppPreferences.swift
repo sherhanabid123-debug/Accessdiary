@@ -9,8 +9,8 @@ enum DefaultCaptureMode: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .quick: return "Quick Single Moment"
-        case .journey: return "Multi-Stage Journey"
+        case .quick: return "One Moment"
+        case .journey: return "Whole Visit"
         }
     }
 }

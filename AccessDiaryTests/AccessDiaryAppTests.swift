@@ -48,6 +48,15 @@ struct AccessDiaryAppTests {
         #expect(selectionSamplesOnly.selectedPlaceID == sampleClinic.id)
     }
 
+    @Test("The next stage follows the last one and never goes backwards")
+    @MainActor
+    func suggestedStageMovesForward() {
+        #expect(RecordExperienceSheet.suggestedStage(after: []) == .parking)
+        #expect(RecordExperienceSheet.suggestedStage(after: [.entrance]) == .interior)
+        #expect(RecordExperienceSheet.suggestedStage(after: [.interior, .entrance]) == .activityArea)
+        #expect(RecordExperienceSheet.suggestedStage(after: [.entrance, .exit]) == .activityArea)
+    }
+
     @Test("ImageProcessingService caps output at 1600 pixels regardless of screen scale")
     func imageProcessingRespectsPixelLimit() async throws {
         let format = UIGraphicsImageRendererFormat()

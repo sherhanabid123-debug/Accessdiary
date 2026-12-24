@@ -4,6 +4,37 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Simpler, more familiar interface
+
+The app now uses the standard iPhone layout: lists whose rows open a page. No feature was removed. Some moved:
+
+| Feature | Where it is now |
+| --- | --- |
+| Usual equipment, recording mode, vibration, samples, erase | Settings (gear in the Journal) |
+| Sample walkthrough | Take a Quick Tour, in the Journal |
+| Place filters | Filter menu at the top of Places |
+| More Details and older observations at a place | Everything Recorded Here |
+| Other visits at a place | Visits, on the same page, each with its support note |
+| Goal status, plan, reason and delete | Tap the goal |
+| Pattern charts | Charts and Details, in Goals |
+| Photo, notes, reminder and kind of activity | Photo, Notes & Reminder (Optional) in the form |
+| Moving or removing a stage | ••• on the stage |
+
+- Tabs are Journal, Places, Goals and Share. Share only makes summaries.
+- "Quick Moment" and "Multi-Stage Journey" are now "One Moment" and "Whole Visit". Labels throughout use everyday words. Saved values are unchanged.
+- Text sizes are unchanged.
+
+**Fixed:**
+
+- Add What Helped could open the list of difficulties.
+- Add Next Stage could suggest parking after the entrance.
+
+**Why:** screens mixed several jobs, showed every option at once and used specialist terms.
+
+**Files:** every screen in `Features/` except Compare Visits and the stage path; new `SettingsView.swift` and `QuickTourView.swift`; `RehabPrivacyTabView.swift` became `ShareTabView.swift`; `DomainEnums.swift` and `InsightsEngine.swift` (wording only)
+
+**Checked:** 35 tests (1 new). In the simulator: all four tabs, Settings, the tour, filtering, a goal page, charts, creating a PDF, removing and re-adding samples, and the empty Journal and Goals; and recording, reordering, editing and deleting a two-stage visit. Journal, Places, Goals and the top of the form were also checked in dark mode with very large text. **Not checked:** adding a photo, saving a visit at a new place, changing or deleting a goal, Erase All, opening the PDF, listening with VoiceOver, Reduce Motion, a real iPhone.
+
 ### Step 3c: Compare Visits stage by stage
 
 - The two visits sit side by side, and each stage says how its support differed: more dependable, less dependable, similar, only recorded once, or not completed.

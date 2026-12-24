@@ -62,13 +62,13 @@ public enum JourneyStage: String, CaseIterable, Codable, Sendable, Identifiable 
     public var displayName: String {
         switch self {
         case .parking: return "Parking & Drop-Off"
-        case .pathway: return "Approach Pathway"
+        case .pathway: return "Path to the Entrance"
         case .entrance: return "Entrance"
-        case .interior: return "Interior Corridor"
+        case .interior: return "Inside"
         case .activityArea: return "Activity Area"
         case .restArea: return "Rest Area"
         case .exit: return "Exit"
-        case .general: return "Single Moment"
+        case .general: return "One Moment"
         }
     }
 
@@ -141,21 +141,21 @@ public enum EncounterOutcome: String, CaseIterable, Codable, Sendable, Identifia
 
     public var displayName: String {
         switch self {
-        case .completedIndependently: return "Completed Independently"
-        case .completedWithDeviceOrFeature: return "Completed with Device or Feature"
-        case .completedWithHumanSupport: return "Completed with Human Support"
-        case .adaptedAlternative: return "Completed via Adapted Route"
-        case .didNotComplete: return "Could Not Complete"
+        case .completedIndependently: return "Done Independently"
+        case .completedWithDeviceOrFeature: return "Done With a Device or Feature"
+        case .completedWithHumanSupport: return "Done With Someone's Help"
+        case .adaptedAlternative: return "Done Another Way"
+        case .didNotComplete: return "Couldn't Be Done"
         }
     }
 
     public var shortLabel: String {
         switch self {
-        case .completedIndependently: return "Independent"
-        case .completedWithDeviceOrFeature: return "With Device / Feature"
-        case .completedWithHumanSupport: return "With Human Support"
-        case .adaptedAlternative: return "Adapted Route"
-        case .didNotComplete: return "Did Not Complete"
+        case .completedIndependently: return "Independently"
+        case .completedWithDeviceOrFeature: return "Device or Feature"
+        case .completedWithHumanSupport: return "Someone's Help"
+        case .adaptedAlternative: return "Another Way"
+        case .didNotComplete: return "Couldn't Be Done"
         }
     }
 
@@ -281,17 +281,17 @@ public enum SupportDependability: String, CaseIterable, Codable, Sendable, Ident
 
     public var displayName: String {
         switch self {
-        case .predictable: return "Generally Predictable"
+        case .predictable: return "Usually There"
         case .variable: return "Availability Varies"
-        case .uncertain: return "Uncertain on Return"
+        case .uncertain: return "May Not Be There"
         }
     }
 
     public var shortLabel: String {
         switch self {
-        case .predictable: return "Predictable"
-        case .variable: return "Variable"
-        case .uncertain: return "Uncertain"
+        case .predictable: return "Usually There"
+        case .variable: return "May Vary"
+        case .uncertain: return "May Not Be There"
         }
     }
 

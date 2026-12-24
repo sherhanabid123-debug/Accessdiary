@@ -88,7 +88,7 @@ public enum InsightsEngine {
             insights.append(
                 InsightItem(
                     id: "domain-barrier-\(strongestBarrierDomain.key.rawValue)",
-                    title: "\(strongestBarrierDomain.key.displayName) appeared most often as a barrier",
+                    title: "\(strongestBarrierDomain.key.displayName) got in the way most often",
                     explanation: "Logged \(strongestBarrierDomain.value) times across your recorded experiences.",
                     evidenceCount: strongestBarrierDomain.value,
                     symbolName: strongestBarrierDomain.key.symbolName,
@@ -116,7 +116,7 @@ public enum InsightsEngine {
                 InsightItem(
                     id: "human-support-count",
                     title: "\(humanSupportEncounters.count) activity moment(s) relied on human support",
-                    explanation: "These successes depended on help from another person, which may not be available on every return visit.",
+                    explanation: "That help may not be there next time.",
                     evidenceCount: humanSupportEncounters.count,
                     symbolName: "person.2.fill",
                     kind: nil
@@ -130,7 +130,7 @@ public enum InsightsEngine {
                 InsightItem(
                     id: "adapted-count",
                     title: "Alternative routes or pacing worked in \(adaptedEncounters.count) moment(s)",
-                    explanation: "Documented adaptations can be reused in future visits or discussed during rehabilitation.",
+                    explanation: "These may be worth trying again, or talking about with a therapist.",
                     evidenceCount: adaptedEncounters.count,
                     symbolName: "arrow.triangle.branch",
                     kind: .facilitator

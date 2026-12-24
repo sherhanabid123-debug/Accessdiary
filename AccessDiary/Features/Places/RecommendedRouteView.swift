@@ -5,7 +5,6 @@ import SwiftUI
 struct RecommendedRouteView: View {
     let route: RouteOption
     let reason: String
-    let visit: Visit?
 
     /// The best recorded journey can still have a weak point, and the heading alone would hide it.
     private var caution: String? {
@@ -61,19 +60,6 @@ struct RecommendedRouteView: View {
                         total: route.stages.count
                     )
                 }
-            }
-
-            if let visit {
-                NavigationLink {
-                    JourneyReplayView(visit: visit)
-                } label: {
-                    Label("Replay This Visit", systemImage: "play.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(AccessTheme.primary)
             }
         }
     }
@@ -162,65 +148,5 @@ private struct RouteStageRow: View {
         if let missingHelperText { parts.append(missingHelperText) }
         parts += stage.barriers.map { "Watch out for: \($0)" }
         return parts.joined(separator: ". ")
-    }
-}
-
-/// The journeys that weren't picked, with the reason each may be harder to repeat.
-struct OtherRoutesView: View {
-    let title: String
-    let options: [RouteOption]
-    let visits: [Visit]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .accessibilityAddTraits(.isHeader)
-
-            ForEach(options) { option in
-                if let visit = visits.first(where: { $0.id == option.id }) {
-                    NavigationLink {
-                        JourneyReplayView(visit: visit)
-                    } label: {
-                        row(option)
-                    }
-                    .buttonStyle(CardButtonStyle())
-                }
-            }
-        }
-    }
-
-    private func row(_ option: RouteOption) -> some View {
-        HStack(spacing: Space.s) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Text(option.title)
-                    .font(.subheadline)
-                Text("\(option.visitedAt.formatted(date: .abbreviated, time: .omitted)) • \(Self.note(for: option.weakestSupport))")
-                    .font(.footnote)
-                    .foregroundStyle(AccessTheme.secondaryText)
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(AccessTheme.secondaryText)
-                .accessibilityHidden(true)
-        }
-        .frame(minHeight: 48)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-    }
-
-    private static func note(for support: RouteSupport) -> String {
-        switch support {
-        case .independent: return "Done independently"
-        case .predictable: return "Used support that is generally predictable"
-        case .variable: return "Used support that isn't always available"
-        case .notRecorded: return "Some of what helped wasn't recorded"
-        case .uncertain: return "Relied on help that may not be there"
-        case .blocked: return "One stage couldn't be completed"
-        }
     }
 }

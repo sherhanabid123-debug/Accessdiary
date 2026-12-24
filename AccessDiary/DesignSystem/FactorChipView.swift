@@ -30,9 +30,10 @@ struct FactorChipView: View {
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text("\(kind.displayName) • \(domain.displayName)")
+                    Text(domain.displayName)
                         .font(.footnote)
                         .foregroundStyle(AccessTheme.secondaryText)
+                        .accessibilityLabel("\(kind == .barrier ? "Difficult" : "Helped"), \(domain.displayName)")
                 }
 
                 Spacer(minLength: 4)

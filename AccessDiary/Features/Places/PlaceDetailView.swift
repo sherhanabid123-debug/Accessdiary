@@ -4,12 +4,10 @@ import SwiftUI
 
 struct PlaceDetailView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let place: Place
 
     @ScaledMetric(relativeTo: .footnote) private var rowIconWidth: CGFloat = 18
     @State private var showingRecordSheet = false
-    @State private var showMoreDetails = false
 
     private var brief: PreparationBrief {
         PreparationEngine.makeBrief(for: place)
@@ -51,24 +49,21 @@ struct PlaceDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.xl) {
-                placeHeaderCard
-                beforeYouGoCard
-                actionButtonsRow
-                visitHistorySection
+        let selection = RouteEngine.selectRoute(for: place)
 
-                if !place.goals.isEmpty {
-                    linkedGoalsSection
-                }
+        List {
+            aboutSection
+
+            if !visits.isEmpty {
+                beforeYouGoSection(selection)
+                visitsSection
             }
-            .padding(.horizontal, Space.l)
-            .padding(.top, Space.m)
-            .padding(.bottom, Space.s)
+
+            if !place.goals.isEmpty {
+                goalsSection
+            }
         }
-        .safeAreaPadding(.bottom, 16)
-        .modifier(PlaceDetailScrollEdgeModifier())
-        .background(Color(.systemGroupedBackground))
+        .headerProminence(.increased)
         .navigationTitle(place.name)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showingRecordSheet) {
@@ -76,126 +71,148 @@ struct PlaceDetailView: View {
         }
     }
 
-    private var placeHeaderCard: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            AccessibilityAdaptiveStack(spacing: Space.s, horizontalAlignment: .leading, verticalAlignment: .center) {
-                Label(place.category.displayName, systemImage: place.category.symbolName)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AccessTheme.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if !dynamicTypeSize.isAccessibilitySize {
-                    Spacer(minLength: 4)
+    private var aboutSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: Space.s) {
+                AccessibilityAdaptiveStack(spacing: Space.s) {
+                    Label(place.category.displayName, systemImage: place.category.symbolName)
+                        .labelStyle(CompactLabelStyle())
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if place.isSampleData {
+                        SampleDataBadge()
+                    }
                 }
-
-                if place.isSampleData {
-                    SampleDataBadge()
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: true)
-                        .layoutPriority(1)
-                }
-            }
-
-            if !place.notes.isEmpty {
-                Text(place.notes)
-                    .font(.subheadline)
-                    .foregroundStyle(AccessTheme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if brief.hasMixedSources {
-                Text("Includes both your personal visits and bundled sample records.")
-                    .font(.footnote)
-                    .foregroundStyle(AccessTheme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessCard()
-    }
-
-    /// Leads with the most dependable recorded journey. Places without one keep the summary of observations.
-    private var beforeYouGoCard: some View {
-        let selection = RouteEngine.selectRoute(for: place)
-
-        return VStack(alignment: .leading, spacing: Space.l) {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                Label("Before You Go", systemImage: "checklist")
-                    .font(.title3.bold())
-                    .foregroundStyle(AccessTheme.primary)
-
-                if let lastVisited = brief.lastVisitedAt {
-                    Text("Last visited \(lastVisited.formatted(date: .abbreviated, time: .omitted))")
-                        .font(.footnote.weight(.medium))
+                if !place.notes.isEmpty {
+                    Text(place.notes)
+                        .font(.subheadline)
                         .foregroundStyle(AccessTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .padding(.vertical, Space.xs)
 
-            if let selection, let route = selection.recommended {
-                RecommendedRouteView(
-                    route: route,
-                    reason: selection.reason,
-                    visit: visits.first { $0.id == route.id }
-                )
-
-                verificationNote
-
-                if !selection.alternatives.isEmpty {
-                    OtherRoutesView(title: "Other visits", options: selection.alternatives, visits: visits)
-                }
-
-                remindersSection
-                moreDetailsSection(leadsWithRoute: true)
-            } else {
-                verificationNote
-
-                if let selection {
-                    Label(selection.reason, systemImage: "info.circle")
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                observationSections
-                remindersSection
-                moreDetailsSection(leadsWithRoute: false)
+            Button {
+                showingRecordSheet = true
+            } label: {
+                Label("Record a Visit", systemImage: "plus")
+            }
+        } footer: {
+            if visits.isEmpty {
+                Text("Record your first visit. Next time, this page will show what to expect.")
             }
         }
-        .accessCard()
     }
 
-    private var verificationNote: some View {
-        // Historical vs current verification disclaimer
-        HStack(alignment: .top, spacing: Space.s) {
-            Image(systemName: "clock.arrow.circlepath")
-                .foregroundStyle(AccessTheme.secondaryText)
-                .padding(.top, 1)
-                .accessibilityHidden(true)
-
+    /// Leads with the most dependable recorded journey. Places without one show what was recorded instead.
+    private func beforeYouGoSection(_ selection: RouteSelection?) -> some View {
+        Section {
+            if let selection, let route = selection.recommended {
+                RecommendedRouteView(route: route, reason: selection.reason)
+                    .padding(.vertical, Space.xs)
+                if let visit = visits.first(where: { $0.id == route.id }) {
+                    NavigationLink("View This Visit") {
+                        JourneyReplayView(visit: visit)
+                    }
+                }
+                if !userAuthoredReminders.isEmpty {
+                    remindersSection
+                        .padding(.vertical, Space.xs)
+                }
+                NavigationLink("Everything Recorded Here") {
+                    recordedDetails(includesObservations: true)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: Space.l) {
+                    if let selection {
+                        Text(selection.reason)
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    observationSections
+                    remindersSection
+                }
+                .padding(.vertical, Space.xs)
+                if hasMoreDetailsContent {
+                    NavigationLink("More Details") {
+                        recordedDetails(includesObservations: false)
+                    }
+                }
+            }
+        } header: {
+            Text("Before You Go")
+        } footer: {
             VStack(alignment: .leading, spacing: Space.xs) {
                 Text(brief.verificationDisclaimer)
-                    .font(.footnote)
-                    .foregroundStyle(AccessTheme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-
                 if brief.hasSampleObservations {
                     Text(brief.hasMixedSources
-                         ? "Observations marked Sample are included for demonstration and are not personally verified."
-                         : "These are sample visits for demonstration, not your own.")
-                        .font(.footnote)
-                        .foregroundStyle(AccessTheme.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
+                         ? "Anything marked Sample is an example, not your own visit."
+                         : "These are example visits, not your own.")
                 }
             }
         }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
+    }
+
+    private func recordedDetails(includesObservations: Bool) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                if includesObservations {
+                    observationSections
+                }
+                moreDetails
+            }
+            .accessCard()
+            .padding(Space.l)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(includesObservations ? "Everything Recorded" : "More Details")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var visitsSection: some View {
+        Section("Visits") {
+            if visits.count >= 2 {
+                NavigationLink {
+                    VisitComparisonView(place: place)
+                } label: {
+                    Label("Compare Visits", systemImage: "arrow.left.arrow.right")
+                }
+            }
+            ForEach(visits) { visit in
+                NavigationLink {
+                    JourneyReplayView(visit: visit)
+                } label: {
+                    VisitRow(visit: visit, showsPlace: false)
+                }
+            }
+        }
+    }
+
+    private var goalsSection: some View {
+        Section("Goals") {
+            ForEach(place.goals) { goal in
+                NavigationLink {
+                    GoalDetailView(goal: goal)
+                } label: {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(goal.title)
+                            .font(.headline)
+                        Text(goal.status.displayName)
+                            .font(.footnote)
+                            .foregroundStyle(AccessTheme.secondaryText)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, Space.xs)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
     }
 
     @ViewBuilder
     private var observationSections: some View {
-        // 1. May not be there (uncertain + variable support, each shown once)
+        // May not be there (uncertain + variable support, each shown once)
         if !mayNotBeThereWarnings.isEmpty {
             VStack(alignment: .leading, spacing: Space.m) {
                 Label("May not be there", systemImage: "exclamationmark.bubble.fill")
@@ -216,7 +233,7 @@ struct PlaceDetailView: View {
             .background(AccessTheme.uncertainSoft, in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
         }
 
-        // 2. Watch out for (barriers)
+        // Watch out for (barriers)
         if !brief.recurringBarriers.isEmpty {
             VStack(alignment: .leading, spacing: Space.m) {
                 Text("Watch out for")
@@ -234,7 +251,7 @@ struct PlaceDetailView: View {
             }
         }
 
-        // 3. What worked before (predictable/remaining facilitators, no duplicates)
+        // What worked before (predictable/remaining facilitators, no duplicates)
         if !predictableFacilitators.isEmpty {
             VStack(alignment: .leading, spacing: Space.m) {
                 Text("What worked before")
@@ -254,7 +271,7 @@ struct PlaceDetailView: View {
 
     @ViewBuilder
     private var remindersSection: some View {
-        // 4. My reminders (user-authored reminders)
+        // My reminders (user-authored reminders)
         if !userAuthoredReminders.isEmpty {
             VStack(alignment: .leading, spacing: Space.m) {
                 Text("My reminders")
@@ -291,171 +308,60 @@ struct PlaceDetailView: View {
     }
 
     @ViewBuilder
-    private func moreDetailsSection(leadsWithRoute: Bool) -> some View {
-        // 5. More details (generated checklist items + last visit summary)
-        if leadsWithRoute || hasMoreDetailsContent {
-            Divider()
+    private var moreDetails: some View {
+        if let latestOutcome = brief.latestOutcomeDescription {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("Latest Visit")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AccessTheme.secondaryText)
+                Text(latestOutcome)
+                    .font(.footnote)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+        }
 
-            DisclosureGroup(
-                isExpanded: Binding(
-                    get: { showMoreDetails },
-                    set: { newValue in
-                        if reduceMotion {
-                            showMoreDetails = newValue
-                        } else {
-                            withAnimation(AccessTheme.motion) {
-                                showMoreDetails = newValue
-                            }
-                        }
-                    }
-                )
-            ) {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    if leadsWithRoute {
-                        observationSections
-                    }
+        if !generatedReminders.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text("Suggested Checklist")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(AccessTheme.secondaryText)
 
-                    if let latestOutcome = brief.latestOutcomeDescription {
+                ForEach(generatedReminders) { reminder in
+                    HStack(alignment: .top, spacing: Space.s) {
+                        Image(systemName: "checkmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(AccessTheme.primary)
+                            .padding(.top, 2)
+                            .accessibilityHidden(true)
+
                         VStack(alignment: .leading, spacing: Space.xs) {
-                            Text("Latest Visit Summary")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(AccessTheme.secondaryText)
-                            Text(latestOutcome)
+                            Text(reminder.text)
                                 .font(.footnote)
                                 .foregroundStyle(.primary)
+                                .lineSpacing(1.5)
                                 .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
 
-                    if !generatedReminders.isEmpty {
-                        VStack(alignment: .leading, spacing: Space.s) {
-                            Text("Generated Preparation Checklist")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(AccessTheme.secondaryText)
-
-                            ForEach(generatedReminders) { reminder in
-                                HStack(alignment: .top, spacing: Space.s) {
-                                    Image(systemName: "checkmark.circle")
-                                        .font(.footnote)
-                                        .foregroundStyle(AccessTheme.primary)
-                                        .padding(.top, 2)
-                                        .accessibilityHidden(true)
-
-                                    VStack(alignment: .leading, spacing: Space.xs) {
-                                        Text(reminder.text)
-                                            .font(.footnote)
-                                            .foregroundStyle(.primary)
-                                            .lineSpacing(1.5)
-                                            .fixedSize(horizontal: false, vertical: true)
-
-                                        if brief.hasMixedSources {
-                                            ObservationSourceBadge(
-                                                source: reminder.source,
-                                                showPersonalBadge: brief.hasMixedSources
-                                            )
-                                        }
-                                    }
-                                }
-                                .accessibilityElement(children: .combine)
-                            }
-                        }
-                    } else if brief.sourcedReminders.isEmpty && !brief.prepChecklist.isEmpty {
-                        VStack(alignment: .leading, spacing: Space.s) {
-                            ForEach(brief.prepChecklist, id: \.self) { item in
-                                Label(item, systemImage: "checkmark.circle")
-                                    .font(.footnote)
-                                    .foregroundStyle(AccessTheme.secondaryText)
-                                    .fixedSize(horizontal: false, vertical: true)
+                            if brief.hasMixedSources {
+                                ObservationSourceBadge(
+                                    source: reminder.source,
+                                    showPersonalBadge: brief.hasMixedSources
+                                )
                             }
                         }
                     }
-                }
-                .padding(.top, 8)
-            } label: {
-                Text("More details")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(AccessTheme.primary)
-                    .frame(minHeight: 44, alignment: .leading)
-                    // On the label only: on the group, it would replace the text of everything inside for VoiceOver.
-                    .accessibilityHint(
-                        leadsWithRoute
-                            ? "Shows everything recorded across your visits here."
-                            : "Shows generated preparation checklist and latest visit summary."
-                    )
-            }
-        }
-    }
-
-    private var actionButtonsRow: some View {
-        VStack(spacing: Space.m) {
-            Button {
-                showingRecordSheet = true
-            } label: {
-                Label("Log New Visit", systemImage: "plus.circle.fill")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-
-            if visits.count >= 2 {
-                NavigationLink {
-                    VisitComparisonView(place: place)
-                } label: {
-                    Label("Compare Visits", systemImage: "arrow.left.arrow.right")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(Color(uiColor: .secondaryLabel))
-                .foregroundStyle(AccessTheme.primary)
-            }
-        }
-    }
-
-    private var visitHistorySection: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            Text("Recorded Visits (\(visits.count))")
-                .font(.title3.bold())
-                .accessibilityAddTraits(.isHeader)
-
-            if visits.isEmpty {
-                Text("No visits recorded at \(place.name) yet.")
-                    .font(.subheadline)
-                    .foregroundStyle(AccessTheme.secondaryText)
-                    .accessCard()
-            } else {
-                ForEach(visits) { visit in
-                    NavigationLink {
-                        JourneyReplayView(visit: visit)
-                    } label: {
-                        VisitRowCard(visit: visit, showPlaceName: false)
-                    }
-                    .buttonStyle(CardButtonStyle())
+                    .accessibilityElement(children: .combine)
                 }
             }
-        }
-    }
-
-    private var linkedGoalsSection: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            Text("Linked Goals")
-                .font(.title3.bold())
-                .accessibilityAddTraits(.isHeader)
-            ForEach(place.goals) { goal in
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    Label(goal.title, systemImage: goal.status.symbolName)
-                        .font(.subheadline.weight(.semibold))
-                    if !goal.preferredStrategy.isEmpty {
-                        Text(goal.preferredStrategy)
-                            .font(.footnote)
-                            .foregroundStyle(AccessTheme.secondaryText)
-                    }
+        } else if brief.sourcedReminders.isEmpty && !brief.prepChecklist.isEmpty {
+            VStack(alignment: .leading, spacing: Space.s) {
+                ForEach(brief.prepChecklist, id: \.self) { item in
+                    Label(item, systemImage: "checkmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(AccessTheme.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .accessCard()
-                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -736,76 +642,5 @@ private struct FacilitatorSummaryRow: View {
         if let dep = facilitator.dependability {
             CompactDependabilityPill(dependability: dep)
         }
-    }
-}
-
-private struct PlaceDetailScrollEdgeModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        if #available(iOS 26.0, *) {
-            content.scrollEdgeEffectStyle(.soft, for: .bottom)
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
-    }
-}
-
-struct VisitRowCard: View {
-    let visit: Visit
-    var showPlaceName: Bool = true
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .top, spacing: Space.s) {
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    if showPlaceName, let place = visit.place {
-                        Text(place.name)
-                            .font(.footnote.weight(.semibold))
-                            .foregroundStyle(AccessTheme.primary)
-                    }
-                    Text(visit.title)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(visit.visitedAt.formatted(date: .abbreviated, time: .omitted))
-                        .font(.footnote)
-                        .foregroundStyle(AccessTheme.secondaryText)
-                }
-                Spacer(minLength: 4)
-                HStack(spacing: Space.s) {
-                    if visit.isSampleData {
-                        SampleDataBadge()
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: true)
-                            .layoutPriority(1)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(AccessTheme.secondaryText)
-                        .accessibilityHidden(true)
-                }
-            }
-
-            AccessibilityAdaptiveStack(spacing: Space.m, horizontalAlignment: .leading, verticalAlignment: .center) {
-                Label(
-                    visit.isMultiStageJourney ? "\(visit.encounters.count)-Stage Journey" : "Single Moment",
-                    systemImage: visit.isMultiStageJourney ? "point.topleft.down.to.point.bottomright.curvepath.fill" : "bookmark.fill"
-                )
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(AccessTheme.secondaryText)
-
-                if visit.uncertainSupportCount > 0 {
-                    Label("\(visit.uncertainSupportCount) uncertain support", systemImage: "exclamationmark.bubble.fill")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(AccessTheme.uncertain)
-                }
-            }
-        }
-        .accessCard()
-        .accessibilityElement(children: .combine)
     }
 }

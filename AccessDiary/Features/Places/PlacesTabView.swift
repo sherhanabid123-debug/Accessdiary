@@ -32,9 +32,9 @@ struct PlacesTabView: View {
             List {
                 if places.isEmpty {
                     ContentUnavailableView {
-                        Label("No Saved Places Yet", systemImage: "mappin.slash")
+                        Label("No Places Yet", systemImage: "mappin.slash")
                     } description: {
-                        Text("Add places you visit regularly to build personal Before You Go guides.")
+                        Text("Add a place you visit, and this page will help you prepare for it.")
                     } actions: {
                         Button("Add Place") {
                             showingAddPlace = true
@@ -45,18 +45,11 @@ struct PlacesTabView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                 } else {
-                    Section {
-                        categoryFilterStrip
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                            .listRowSeparator(.hidden)
-                    }
-
                     if filteredPlaces.isEmpty {
                         ContentUnavailableView {
                             Label("No Matching Places", systemImage: "line.3.horizontal.decrease.circle")
                         } description: {
-                            Text("No saved places match the current filter. Select All to view all saved places.")
+                            Text("Try a different search or kind of place.")
                         } actions: {
                             if selectedCategory != nil {
                                 Button("Show All Places") {
@@ -69,21 +62,31 @@ struct PlacesTabView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                     } else {
-                        ForEach(filteredPlaces) { place in
-                            NavigationLink {
-                                PlaceDetailView(place: place)
-                            } label: {
-                                PlaceListRow(place: place)
+                        Section {
+                            ForEach(filteredPlaces) { place in
+                                NavigationLink {
+                                    PlaceDetailView(place: place)
+                                } label: {
+                                    PlaceRow(place: place)
+                                }
+                            }
+                        } header: {
+                            if let selectedCategory {
+                                Text(selectedCategory.displayName)
                             }
                         }
                     }
                 }
             }
-            .listSectionSpacing(Space.m)
-            .safeAreaPadding(.bottom, Space.s)
             .navigationTitle("Places")
-            .searchable(text: $searchText, prompt: "Search saved places")
+            .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
             .toolbar {
+                // With one kind of place there is nothing to filter.
+                if activeCategories.count > 1 || selectedCategory != nil {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        filterMenu
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showingAddPlace = true
@@ -98,47 +101,20 @@ struct PlacesTabView: View {
         }
     }
 
-    private var categoryFilterStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: Space.s) {
-                filterButton(title: "All", category: nil)
+    private var filterMenu: some View {
+        Menu {
+            Picker("Show", selection: Binding(get: { selectedCategory }, set: { selectCategory($0) })) {
+                Text("All Places").tag(PlaceCategory?.none)
                 ForEach(activeCategories) { category in
-                    filterButton(title: category.displayName, category: category)
+                    Label(category.displayName, systemImage: category.symbolName).tag(Optional(category))
                 }
             }
-        }
-        .contentMargins(.trailing, Space.l, for: .scrollContent)
-        // Lists clip their rows, so fade the edge instead of cutting a filter off sharply.
-        .mask {
-            HStack(spacing: 0) {
-                Rectangle()
-                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                    .frame(width: Space.l)
-            }
-        }
-    }
-
-    private func filterButton(title: String, category: PlaceCategory?) -> some View {
-        let isSelected = selectedCategory == category
-        return Button {
-            selectCategory(category)
         } label: {
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Space.l)
-                .padding(.vertical, Space.s)
-                .frame(minHeight: 44)
-                .foregroundStyle(isSelected ? .white : .primary)
-                .background(
-                    isSelected ? AccessTheme.primary : Color(.secondarySystemGroupedBackground),
-                    in: Capsule()
-                )
+            Label("Filter", systemImage: selectedCategory == nil
+                  ? "line.3.horizontal.decrease"
+                  : "line.3.horizontal.decrease.circle.fill")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-        .accessibilityHint("Filters places by \(title).")
+        .accessibilityValue(selectedCategory?.displayName ?? "All Places")
     }
 
     private func selectCategory(_ category: PlaceCategory?) {
@@ -152,7 +128,8 @@ struct PlacesTabView: View {
     }
 }
 
-private struct PlaceListRow: View {
+/// One place in a list, the same in the Journal and in Places.
+struct PlaceRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let place: Place
 
@@ -186,7 +163,7 @@ private struct PlaceListRow: View {
             parts.append("Last visited \(last.formatted(date: .abbreviated, time: .omitted))")
         }
         if hasUncertainSupport {
-            parts.append("Previous assistance may be unavailable")
+            parts.append("Help may not be there next time")
         }
         return parts.joined(separator: ", ")
     }
@@ -231,8 +208,8 @@ private struct PlaceListRow: View {
                             .padding(.top, 1)
                             .accessibilityHidden(true)
 
-                        Text("Previous assistance may be unavailable.")
-                            .font(.footnote.weight(.medium))
+                        Text("Help may not be there next time")
+                            .font(.footnote)
                             .foregroundStyle(AccessTheme.uncertain)
                     }
                     .padding(.top, 1)

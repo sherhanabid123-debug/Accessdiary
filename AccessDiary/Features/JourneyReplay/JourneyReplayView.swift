@@ -42,7 +42,7 @@ struct JourneyReplayView: View {
                         ContentUnavailableView(
                             "No Stages Recorded",
                             systemImage: "bookmark.slash",
-                            description: Text("This visit does not have any activity moments yet.")
+                            description: Text("Nothing was recorded for this visit.")
                         )
                     } else if visit.isMultiStageJourney {
                         journeyPath(scroller)
@@ -61,7 +61,7 @@ struct JourneyReplayView: View {
             }
         }
         .background(Color(.systemGroupedBackground))
-        .navigationTitle(visit.isMultiStageJourney ? "Journey Replay" : "Experience Record")
+        .navigationTitle("Visit")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !visit.isSampleData {
@@ -92,7 +92,7 @@ struct JourneyReplayView: View {
             Button("Delete Visit", role: .destructive) { deleteVisit() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This permanently deletes the visit with its barriers, facilitators, photos, and notes. The place stays saved. This cannot be undone.")
+            Text("This permanently deletes the visit with its notes and photos. The place stays saved. This cannot be undone.")
         }
         .alert("Could Not Delete Visit", isPresented: .init(
             get: { deleteErrorMessage != nil },
@@ -167,7 +167,7 @@ struct JourneyReplayView: View {
     private func journeyPath(_ scroller: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
             AccessibilityAdaptiveStack(spacing: Space.s) {
-                Text("Journey Stages (\(encounters.count))")
+                Text("Stage by Stage")
                     .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)

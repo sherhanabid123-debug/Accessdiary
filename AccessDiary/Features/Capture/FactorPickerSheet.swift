@@ -16,7 +16,7 @@ struct DraftFactor: Identifiable, Hashable {
 struct FactorPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    @State private var kind: FactorKind
+    let kind: FactorKind
     @State private var domain: ICFEnvironmentDomain = .physicalAccess
     @State private var label: String = ""
     @State private var supportSource: SupportSource = .fixedFeature
@@ -24,11 +24,6 @@ struct FactorPickerSheet: View {
     @State private var detail: String = ""
 
     let onAdd: (DraftFactor) -> Void
-
-    init(initialKind: FactorKind = .barrier, onAdd: @escaping (DraftFactor) -> Void) {
-        _kind = State(initialValue: initialKind)
-        self.onAdd = onAdd
-    }
 
     private var presets: [(String, ICFEnvironmentDomain, SupportSource?)] {
         if kind == .barrier {
@@ -59,17 +54,7 @@ struct FactorPickerSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("What did you notice?") {
-                    Picker("Type", selection: $kind) {
-                        ForEach(FactorKind.allCases) { factorKind in
-                            Label(factorKind.displayName, systemImage: factorKind.symbolName)
-                                .tag(factorKind)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Section("Quick Tap Presets") {
+                Section("Choose One") {
                     ForEach(presets, id: \.0) { preset in
                         Button {
                             label = preset.0
@@ -80,26 +65,32 @@ struct FactorPickerSheet: View {
                             }
                         } label: {
                             HStack {
-                                Label(preset.0, systemImage: preset.1.symbolName)
-                                    .foregroundStyle(.primary)
+                                Label {
+                                    Text(preset.0)
+                                        .foregroundStyle(Color.primary)
+                                } icon: {
+                                    Image(systemName: preset.1.symbolName)
+                                }
                                 Spacer()
                                 if label == preset.0 {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(AccessTheme.primary)
                                 }
                             }
-                            .frame(minHeight: 44)
+                            .frame(minHeight: 32)
+                            .contentShape(Rectangle())
                         }
+                        .accessibilityAddTraits(label == preset.0 ? .isSelected : [])
                     }
                 }
 
-                Section("Details") {
+                Section("Or Describe It") {
                     TextField(
-                        kind == .barrier ? "Describe barrier (e.g., 4 steep steps)" : "Describe what helped (e.g., East side ramp)",
+                        kind == .barrier ? "e.g., 4 steep steps" : "e.g., East side ramp",
                         text: $label
                     )
 
-                    Picker("Environment Area", selection: $domain) {
+                    Picker("Kind", selection: $domain) {
                         ForEach(ICFEnvironmentDomain.allCases) { item in
                             Label(item.displayName, systemImage: item.symbolName)
                                 .tag(item)
@@ -107,7 +98,7 @@ struct FactorPickerSheet: View {
                     }
 
                     if kind == .facilitator {
-                        Picker("Source of Support", selection: $supportSource) {
+                        Picker("Who or What Helped?", selection: $supportSource) {
                             ForEach(SupportSource.allCases) { source in
                                 Text(source.displayName).tag(source)
                             }
@@ -116,7 +107,7 @@ struct FactorPickerSheet: View {
                             dependability = newValue.defaultDependability
                         }
 
-                        Picker("Can You Rely on This Next Time?", selection: $dependability) {
+                        Picker("Will It Be There Next Time?", selection: $dependability) {
                             ForEach(SupportDependability.allCases) { dep in
                                 Label(dep.displayName, systemImage: dep.symbolName)
                                     .tag(dep)
@@ -128,11 +119,11 @@ struct FactorPickerSheet: View {
                             .foregroundStyle(AccessTheme.secondaryText)
                     }
 
-                    TextField("Optional extra context", text: $detail, axis: .vertical)
+                    TextField("More about it (optional)", text: $detail, axis: .vertical)
                         .lineLimit(2...4)
                 }
             }
-            .navigationTitle(kind == .barrier ? "Add Barrier" : "Add Facilitator")
+            .navigationTitle(kind == .barrier ? "What Was Difficult?" : "What Helped?")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

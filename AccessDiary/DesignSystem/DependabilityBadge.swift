@@ -29,6 +29,7 @@ struct DependabilityBadge: View {
             Image(systemName: dependability.symbolName)
                 .font(.caption.weight(.semibold))
         }
+        .labelStyle(CompactLabelStyle())
         .foregroundStyle(tint)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
