@@ -65,10 +65,14 @@ struct JournalTabView: View {
                         HStack(alignment: .firstTextBaseline) {
                             Text("Before You Go")
                             Spacer()
-                            Button("All Places") {
+                            Button {
                                 selectedTab = .places
+                            } label: {
+                                Text("All Places")
+                                    .font(.subheadline)
+                                    .frame(minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
-                            .font(.subheadline)
                             .accessibilityHint("Switches to the Places tab.")
                         }
                     }

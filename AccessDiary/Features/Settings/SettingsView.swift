@@ -26,7 +26,7 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("e.g., Cane or wheelchair", text: $preferences.defaultMobilityContext)
+                    PromptField("e.g., Cane or wheelchair", text: $preferences.defaultMobilityContext, name: "Equipment I Usually Use")
                 } header: {
                     Text("Equipment I Usually Use")
                 } footer: {
@@ -117,6 +117,8 @@ struct SettingsView: View {
     }
 
     private func eraseAllData() throws {
+        // First, so a failure here leaves everything in place and the message is true.
+        try ConsultationPDFExporter.deleteSavedPDFs()
         for goal in goals { modelContext.delete(goal) }
         for place in places { modelContext.delete(place) }
         for visit in try modelContext.fetch(FetchDescriptor<Visit>()) { modelContext.delete(visit) }

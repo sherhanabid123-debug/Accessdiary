@@ -146,6 +146,7 @@ struct GoalsPatternsTabView: View {
 
 /// How often things helped or got in the way, and how dependable the help was.
 private struct PatternDetailsView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let report: InsightsReport
 
     var body: some View {
@@ -182,47 +183,76 @@ private struct PatternDetailsView: View {
                     .foregroundStyle(AccessTheme.secondaryText)
             }
 
-            Chart(combined) { item in
-                BarMark(
-                    x: .value("Count", item.count),
-                    y: .value("Factor", item.label)
-                )
-                .foregroundStyle(item.kind == .barrier ? AccessTheme.barrier : AccessTheme.facilitator)
-                .cornerRadius(4)
-                .annotation(position: .trailing) {
-                    Text("\(item.count)")
+            if dynamicTypeSize.isAccessibilitySize {
+                // Bars and their names overlap at these sizes, so the same counts become a list.
+                countList(combined)
+            } else {
+                Chart(combined) { item in
+                    BarMark(
+                        x: .value("Count", item.count),
+                        y: .value("Factor", item.label)
+                    )
+                    .foregroundStyle(item.kind == .barrier ? AccessTheme.barrier : AccessTheme.facilitator)
+                    .cornerRadius(4)
+                    .annotation(position: .trailing) {
+                        // The symbol says which kind it is without relying on the bar's colour.
+                        HStack(spacing: Space.xs) {
+                            Text("\(item.count)")
+                            Image(systemName: item.kind.symbolName)
+                        }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(AccessTheme.secondaryText)
-                }
-            }
-            .chartXScale(domain: 0...xScaleUpper)
-            .chartXAxis {
-                if xScaleUpper <= 5 {
-                    AxisMarks(values: Array(0...xScaleUpper)) {
-                        AxisGridLine()
-                        AxisValueLabel()
                     }
-                } else {
-                    AxisMarks(values: .automatic(desiredCount: 4)) {
-                        AxisGridLine()
-                        AxisValueLabel()
+                    .accessibilityLabel("\(item.label), \(item.kind == .barrier ? "difficult" : "helped")")
+                    .accessibilityValue("Recorded \(item.count) \(item.count == 1 ? "time" : "times")")
+                }
+                .chartXScale(domain: 0...xScaleUpper)
+                .chartXAxis {
+                    if xScaleUpper <= 5 {
+                        AxisMarks(values: Array(0...xScaleUpper)) {
+                            AxisGridLine()
+                            AxisValueLabel()
+                        }
+                    } else {
+                        AxisMarks(values: .automatic(desiredCount: 4)) {
+                            AxisGridLine()
+                            AxisValueLabel()
+                        }
                     }
                 }
-            }
-            .frame(height: CGFloat(max(combined.count, 1) * 44))
-            .accessibilityLabel("Chart of what was recorded most often, helpful and difficult")
+                .frame(height: CGFloat(max(combined.count, 1) * 44))
+                .accessibilityLabel("Chart of what was recorded most often, helpful and difficult")
 
-            HStack(spacing: Space.l) {
-                Label("Helped", systemImage: "circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(AccessTheme.facilitator)
-                Label("Difficult", systemImage: "circle.fill")
-                    .font(.caption)
-                    .foregroundStyle(AccessTheme.barrier)
+                HStack(spacing: Space.l) {
+                    Label("Helped", systemImage: FactorKind.facilitator.symbolName)
+                        .font(.caption)
+                        .foregroundStyle(AccessTheme.facilitator)
+                    Label("Difficult", systemImage: FactorKind.barrier.symbolName)
+                        .font(.caption)
+                        .foregroundStyle(AccessTheme.barrier)
+                }
+                .padding(.top, 2)
             }
-            .padding(.top, 2)
         }
         .accessCard()
+    }
+
+    private func countList(_ items: [FactorFrequency]) -> some View {
+        ForEach(items) { item in
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Image(systemName: item.kind.symbolName)
+                    .foregroundStyle(item.kind == .barrier ? AccessTheme.barrier : AccessTheme.facilitator)
+                    .accessibilityLabel(item.kind == .barrier ? "Difficult" : "Helped")
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    Text(item.label)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Recorded \(item.count) \(item.count == 1 ? "time" : "times")")
+                        .foregroundStyle(AccessTheme.secondaryText)
+                }
+                .font(.footnote)
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 
     private var dependabilitySummaryCard: some View {
@@ -451,10 +481,10 @@ private struct AddGoalSheet: View {
         NavigationStack {
             Form {
                 Section("Goal") {
-                    TextField("Goal (e.g., Enter the library comfortably)", text: $title)
-                    TextField("How you'll do it (optional)", text: $preferredStrategy, axis: .vertical)
+                    PromptField("Goal (e.g., Enter the library comfortably)", text: $title)
+                    PromptField("How you'll do it (optional)", text: $preferredStrategy, axis: .vertical)
                         .lineLimit(2...3)
-                    TextField("Why this matters (optional)", text: $rationale, axis: .vertical)
+                    PromptField("Why this matters (optional)", text: $rationale, axis: .vertical)
                         .lineLimit(2...3)
                 }
 

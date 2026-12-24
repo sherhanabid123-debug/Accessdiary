@@ -246,13 +246,13 @@ private struct AddPlaceSheet: View {
         NavigationStack {
             Form {
                 Section("Place Details") {
-                    TextField("Name (e.g., Central Railway Station)", text: $name)
+                    PromptField("Name (e.g., Central Railway Station)", text: $name)
                     Picker("Category", selection: $category) {
                         ForEach(PlaceCategory.allCases) { item in
                             Label(item.displayName, systemImage: item.symbolName).tag(item)
                         }
                     }
-                    TextField("General notes (optional)", text: $notes, axis: .vertical)
+                    PromptField("General notes (optional)", text: $notes, axis: .vertical)
                         .lineLimit(2...4)
                 }
             }

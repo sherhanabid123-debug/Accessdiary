@@ -281,4 +281,26 @@ struct AccessDiaryAppTests {
         #expect(ConsultationPDFExporter.photoSize(for: CGSize(width: 1200, height: 1600)) == CGSize(width: 135, height: 180))
         #expect(ConsultationPDFExporter.photoSize(for: CGSize(width: 1600, height: 1200)) == CGSize(width: 220, height: 165))
     }
+
+    @Test("Erasing removes saved PDFs and nothing else")
+    func erasingRemovesSavedPDFs() throws {
+        let folder = FileManager.default.temporaryDirectory
+        let summary = folder.appendingPathComponent("AccessDiary-Summary-1.pdf")
+        let other = folder.appendingPathComponent("Something Else.pdf")
+        try Data("a".utf8).write(to: summary)
+        try Data("b".utf8).write(to: other)
+        defer { try? FileManager.default.removeItem(at: other) }
+
+        try ConsultationPDFExporter.deleteSavedPDFs()
+
+        #expect(!FileManager.default.fileExists(atPath: summary.path))
+        #expect(FileManager.default.fileExists(atPath: other.path))
+    }
+
+    @Test("Text fields keep a short spoken name")
+    @MainActor
+    func promptFieldSpokenName() {
+        #expect(PromptField.spokenName(for: "Goal (e.g., Enter the library comfortably)") == "Goal")
+        #expect(PromptField.spokenName(for: "What were you trying to do?") == "What were you trying to do?")
+    }
 }

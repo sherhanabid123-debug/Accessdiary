@@ -3,6 +3,17 @@ import Foundation
 import UIKit
 
 enum ConsultationPDFExporter {
+    private static let filePrefix = "AccessDiary-Summary-"
+
+    /// PDFs wait in temporary storage while they are shared. Erase All must not leave them behind.
+    static func deleteSavedPDFs() throws {
+        let files = FileManager.default
+        for file in try files.contentsOfDirectory(at: files.temporaryDirectory, includingPropertiesForKeys: nil)
+        where file.lastPathComponent.hasPrefix(filePrefix) && file.pathExtension == "pdf" {
+            try files.removeItem(at: file)
+        }
+    }
+
     /// Fits a photo inside its space on the page without changing its shape.
     static func photoSize(for size: CGSize, within limit: CGSize = CGSize(width: 220, height: 180)) -> CGSize {
         guard size.width > 0, size.height > 0 else { return limit }
@@ -131,7 +142,7 @@ enum ConsultationPDFExporter {
                 }
             }
 
-            let fileName = "AccessDiary-Summary-\(Int(Date().timeIntervalSince1970)).pdf"
+            let fileName = "\(filePrefix)\(Int(Date().timeIntervalSince1970)).pdf"
             let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
             try data.write(to: url, options: .atomic)
             return url

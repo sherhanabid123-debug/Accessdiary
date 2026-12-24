@@ -4,6 +4,30 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Step 6, part 1: accessibility check and fixes
+
+Apple's accessibility audit now runs on 26 screen views, in normal text and in dark mode with very large text. The pictures it takes were also looked at one by one.
+
+**Fixed**
+
+- **Tap areas:** Remove in the form, Open All and All Places only reacted on the icon or words. They are now at least 44 points high.
+- **Remove Photo** has its own button area, so a tap elsewhere in that row can't remove the photo.
+- **Contrast:** in light mode, orange, green and red are slightly darker, so small text on their soft backgrounds reaches 4.5:1. Orange was 4.0:1 or less.
+- **Text fields** keep a spoken name after they are filled in, and show the whole question at very large text (`PromptField`).
+- **The chart** shows a symbol beside each bar, not only a colour. At very large text it becomes a list.
+- **Very large text:** the visit title, the Next button and the choices for what helped are no longer squeezed or cut off.
+- **Erase All** also deletes PDFs left in temporary storage.
+
+**Why:** the app is for people with disabilities, so these problems matter more here than in most apps.
+
+**Offline:** the code contains no network calls, web addresses or outside packages. Airplane Mode on an iPhone is still to be tried.
+
+**Saved data:** no model change.
+
+**Files:** new `DesignSystem/PromptField.swift`, `AccessDiaryUITests/AccessibilityAuditTests.swift`, `TESTING.md` and the `AccessibilityAudit` scheme; changes in `AccessTheme`, `FactorChipView`, `ConsultationPDFExporter`, the form, visit, journal, places, goals and settings screens, and `AccessDiaryAppTests.swift`
+
+**Checked:** 49 tests, 2 of them new, and the audit at both text sizes. One audit warning, "Potentially inaccessible text", appeared on the recording form in 1 of 6 runs without naming anything, so it is printed instead of failing the test; listen to that form with VoiceOver. **Not checked:** listening with VoiceOver, a real iPhone, Airplane Mode, the camera, tapping Remove Photo or Erase All by hand, other people using the app. System blue text is about 3.5:1 on white; it is Apple's own colour and gets darker with Increase Contrast.
+
 ### Step 5, part 1: the guided story
 
 - **See How It Works** replaces the written Quick Tour. In six short pages it follows two sample clinic visits: getting in with a guard's help, the warning before going back, the ramp, what changed, the new advice, and then the person's turn.

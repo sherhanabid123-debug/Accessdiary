@@ -51,6 +51,17 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
 
+  AccessDiaryUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: AccessDiaryUITests
+    dependencies:
+      - target: AccessDiary
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   AccessDiary:
     build:
@@ -60,3 +71,12 @@ schemes:
     test:
       targets:
         - AccessDiaryTests
+  # Separate, so the quick tests stay quick.
+  AccessibilityAudit:
+    build:
+      targets:
+        AccessDiary: all
+        AccessDiaryUITests: [test]
+    test:
+      targets:
+        - AccessDiaryUITests

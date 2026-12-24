@@ -273,22 +273,36 @@ struct FactorEditSheet: View {
     }
 }
 
+private extension View {
+    /// A menu cuts its answer short at very large text, so there the choices open as a page.
+    @ViewBuilder
+    func roomyPicker(_ isLarge: Bool) -> some View {
+        if isLarge {
+            pickerStyle(.navigationLink)
+        } else {
+            self
+        }
+    }
+}
+
 private struct FactorFields: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var factor: DraftFactor
 
     var body: some View {
-        TextField(
+        PromptField(
             factor.kind == .barrier ? "e.g., 4 steep steps" : "e.g., East side ramp",
             text: $factor.label,
-            axis: .vertical
+            axis: .vertical,
+            name: factor.kind == .barrier ? "What was difficult" : "What helped"
         )
-        .accessibilityLabel(factor.kind == .barrier ? "What was difficult" : "What helped")
 
         Picker("Kind", selection: $factor.domain) {
             ForEach(ICFEnvironmentDomain.allCases) { item in
                 Label(item.displayName, systemImage: item.symbolName).tag(item)
             }
         }
+        .roomyPicker(dynamicTypeSize.isAccessibilitySize)
 
         if factor.kind == .facilitator {
             // Set together, so the usual answer follows only when the person changes who or what helped.
@@ -306,6 +320,7 @@ private struct FactorFields: View {
                     Text(source.displayName).tag(Optional(source))
                 }
             }
+            .roomyPicker(dynamicTypeSize.isAccessibilitySize)
 
             Picker("Will It Be There Next Time?", selection: $factor.dependability) {
                 if factor.dependability == nil {
@@ -315,6 +330,7 @@ private struct FactorFields: View {
                     Label(option.displayName, systemImage: option.symbolName).tag(Optional(option))
                 }
             }
+            .roomyPicker(dynamicTypeSize.isAccessibilitySize)
 
             if let dependability = factor.dependability {
                 Text(dependability.guidanceNote)
@@ -323,7 +339,7 @@ private struct FactorFields: View {
             }
         }
 
-        TextField("More about it (optional)", text: $factor.detail, axis: .vertical)
+        PromptField("More about it (optional)", text: $factor.detail, axis: .vertical)
             .lineLimit(2...4)
     }
 }

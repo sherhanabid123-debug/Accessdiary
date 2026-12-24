@@ -119,7 +119,8 @@ struct JourneyReplayView: View {
 
     private var visitHeaderCard: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(alignment: .top) {
+            // The badge moves below at very large text, or it squeezes the title.
+            AccessibilityAdaptiveStack(spacing: Space.s, verticalAlignment: .top) {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     if let place = visit.place {
                         Label(place.name, systemImage: place.category.symbolName)
@@ -132,7 +133,7 @@ struct JourneyReplayView: View {
                         .font(.subheadline)
                         .foregroundStyle(AccessTheme.secondaryText)
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if visit.isSampleData {
                     SampleDataBadge()
                 }
@@ -171,13 +172,16 @@ struct JourneyReplayView: View {
                     .font(.title3.bold())
                     .accessibilityAddTraits(.isHeader)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Button(showsAllStages ? "One at a Time" : "Open All") {
+                Button {
                     withAnimation(reduceMotion ? nil : AccessTheme.motion) {
                         showsAllStages.toggle()
                     }
+                } label: {
+                    Text(showsAllStages ? "One at a Time" : "Open All")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: 44)
                 .accessibilityHint(showsAllStages ? "Opens one stage at a time." : "Shows the details of every stage.")
             }
 
@@ -236,7 +240,7 @@ struct JourneyReplayView: View {
                 )
                 .labelStyle(CompactLabelStyle())
                 .font(.headline)
-                .lineLimit(1)
+                .lineLimit(2)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: 36)
             }

@@ -23,25 +23,26 @@ enum AccessTheme {
     static let primary = Color(uiColor: .systemBlue)
     static let primarySoft = Color(uiColor: .systemBlue).opacity(0.08)
 
+    // Light colours keep small text at 4.5:1 or more, even on their own soft background over grey.
     // Semantic factor & dependability colors (adaptive for Light & Dark Mode contrast)
     static let barrier = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 1.00, green: 0.42, blue: 0.38, alpha: 1)
-            : UIColor(red: 0.76, green: 0.17, blue: 0.15, alpha: 1)
+            : UIColor(red: 0.73, green: 0.15, blue: 0.13, alpha: 1)
     })
     static let barrierSoft = barrier.opacity(0.08)
 
     static let facilitator = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.25, green: 0.80, blue: 0.46, alpha: 1)
-            : UIColor(red: 0.10, green: 0.49, blue: 0.27, alpha: 1)
+            : UIColor(red: 0.06, green: 0.42, blue: 0.22, alpha: 1)
     })
     static let facilitatorSoft = facilitator.opacity(0.09)
 
     static let uncertain = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 1.00, green: 0.68, blue: 0.24, alpha: 1)
-            : UIColor(red: 0.68, green: 0.39, blue: 0.04, alpha: 1)
+            : UIColor(red: 0.58, green: 0.31, blue: 0.02, alpha: 1)
     })
     static let uncertainSoft = uncertain.opacity(0.10)
 

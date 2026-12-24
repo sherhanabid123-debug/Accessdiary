@@ -35,6 +35,8 @@ It is being built for the Apple Swift Student Challenge 2027.
 | `AccessDiary/DesignSystem/` | Colours, cards, badges |
 | `AccessDiary/Services/` | PDF export, image resizing, haptics |
 | `AccessDiaryTests/` | App-level tests |
+| `AccessDiaryUITests/` | Accessibility audit of the main screens |
+| `TESTING.md` | Checks to do by hand, on an iPhone and with people |
 | `project.yml` | XcodeGen source for `AccessDiary.xcodeproj` |
 
 **Data model:** `Place` → `Visit` → `Encounter` (one stage or moment) → `EnvironmentFactor` (barrier or facilitator) and `PhotoEvidence`. `FunctionalGoal` can link to a place.
@@ -114,6 +116,8 @@ The app should feel like Mail, Notes or Settings, so nobody has to learn it.
 - **Don't use `LazyVStack` for visits.** It left visible cards out of the VoiceOver order. The Journal is now a `List`.
 - **What Helped / What Was Difficult** opens with `.sheet(item:)`. With a separate true/false flag it could open the wrong one.
 - **Guided story:** `GuidedStory` loads the samples into its own in-memory store. Never point it at the person's records. Its advice comes from `RouteEngine`, so changing the clinic sample or the ranking can change the story; `guidedStoryTellsTheTruth` guards it.
+- **Text fields:** use `PromptField`, not `TextField`. A plain one loses its spoken name once filled in and cuts long prompts short.
+- **Tap areas:** put `.frame(minHeight: 44)` and `.contentShape(Rectangle())` on the button's label. On the button itself they don't make it easier to tap.
 - **Choosing several items:** `FactorSelection` starts with what the stage already has, and the sheet returns the whole list for that kind, not only the new items. Keep each item's `existingID`, or editing would replace saved records. A helper with no saved answer shows "Not Recorded".
 - **Add Next Stage** suggests the next stage after the last one (`suggestedStage`), never an earlier one.
 - **PDF colours are fixed,** because system label colours turn white in dark mode.
@@ -130,6 +134,9 @@ After adding, moving or removing source files, run `xcodegen generate`. Change b
 
 # App tests: replace the name with an installed simulator
 xcodebuild test -project AccessDiary.xcodeproj -scheme AccessDiary -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
+# Accessibility audit, about 4 minutes. Run it after changing a screen, on one simulator only.
+# Put TEST_RUNNER_AUDIT_LARGE=1 in front for dark mode with very large text, and look at the pictures it saves.
+xcodebuild test -project AccessDiary.xcodeproj -scheme AccessibilityAudit -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -parallel-testing-enabled NO
 ```
 
 Don't delete the app from a real iPhone to reset it: that erases the owner's records.
@@ -149,8 +156,10 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | Choose several difficulties or helpers at once | Done, awaiting the owner's review |
 | 5a. Guided three-minute story | Done, awaiting the owner's review |
 | 5b. Final app icon | Postponed by the owner. A temporary icon they supplied is in place. |
-| 6. VoiceOver, offline and real-iPhone testing, tester feedback | Not started |
+| 6a. Accessibility audit and fixes in the simulator | Done, awaiting the owner's review |
+| 6b. VoiceOver, Airplane Mode, camera and PDF on a real iPhone | Next, by the owner, using `TESTING.md` |
+| 6c. Feedback from 3 to 5 people | Not started |
 
-**Known issues:** Erase All leaves old PDFs in temporary storage; with very large text, the hint "What were you trying to do?" is cut short in the form.
+**Known issues:** Erase All keeps the equipment typed in Settings.
 
 Update this table, the changelog and the open question whenever a step is finished.

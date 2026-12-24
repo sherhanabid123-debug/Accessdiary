@@ -344,7 +344,7 @@ struct RecordExperienceSheet: View {
             }
 
             if creatingNewPlace || places.isEmpty {
-                TextField("Name of the place", text: $newPlaceName)
+                PromptField("Name of the place", text: $newPlaceName)
                 Picker("Kind of Place", selection: $newPlaceCategory) {
                     ForEach(PlaceCategory.allCases) { category in
                         Label(category.displayName, systemImage: category.symbolName).tag(category)
@@ -391,14 +391,14 @@ struct RecordExperienceSheet: View {
                     }
                 )
             ) {
-                TextField("Title (e.g., Tuesday clinic visit)", text: $visitTitle)
-                TextField("Equipment used (e.g., cane)", text: $mobilityAidSummary)
+                PromptField("Title (e.g., Tuesday clinic visit)", text: $visitTitle)
+                PromptField("Equipment used (e.g., cane)", text: $mobilityAidSummary)
                 Picker("Energy", selection: $energyContext) {
                     ForEach(EnergyContext.allCases) { item in
                         Label(item.displayName, systemImage: item.symbolName).tag(item)
                     }
                 }
-                TextField("Conditions (e.g., rain, crowds)", text: $visitContextNote, axis: .vertical)
+                PromptField("Conditions (e.g., rain, crowds)", text: $visitContextNote, axis: .vertical)
                     .lineLimit(1...3)
             } label: {
                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -446,6 +446,7 @@ struct RecordExperienceSheet: View {
                             Image(systemName: "ellipsis.circle")
                                 .font(.title3)
                                 .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Stage \(index + 1) options")
@@ -453,7 +454,7 @@ struct RecordExperienceSheet: View {
                 }
             }
 
-            TextField("What were you trying to do?", text: $stages[index].activityAttempted, axis: .vertical)
+            PromptField("What were you trying to do?", text: $stages[index].activityAttempted, axis: .vertical)
                 .lineLimit(1...3)
 
             outcomeMenu(index: index)
@@ -508,13 +509,19 @@ struct RecordExperienceSheet: View {
                                     : photo.accessibilityDescription
                                 )
                         }
-                        TextField("Caption (optional)", text: $stages[index].photos[photoIndex].caption)
-                        TextField("Photo description for VoiceOver", text: $stages[index].photos[photoIndex].accessibilityDescription)
+                        PromptField("Caption (optional)", text: $stages[index].photos[photoIndex].caption)
+                        PromptField("Photo description for VoiceOver", text: $stages[index].photos[photoIndex].accessibilityDescription)
                             .font(.footnote)
-                        Button("Remove Photo", role: .destructive) {
+                        Button(role: .destructive) {
                             stages[index].photos.remove(at: photoIndex)
+                        } label: {
+                            Text("Remove Photo")
+                                .font(.footnote)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
-                        .font(.footnote)
+                        // Borderless, or a tap anywhere in this row would remove the photo.
+                        .buttonStyle(.borderless)
                     }
                 }
 
@@ -541,10 +548,10 @@ struct RecordExperienceSheet: View {
                 }
                 .disabled(isProcessingPhoto)
 
-                TextField("Notes", text: $stages[index].notes, axis: .vertical)
+                PromptField("Notes", text: $stages[index].notes, axis: .vertical)
                     .lineLimit(2...4)
 
-                TextField("Remember for next time", text: $stages[index].futureConsideration, axis: .vertical)
+                PromptField("Remember for next time", text: $stages[index].futureConsideration, axis: .vertical)
                     .lineLimit(1...3)
 
                 Picker("Kind of Activity", selection: $stages[index].activityCategory) {
