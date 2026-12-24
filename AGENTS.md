@@ -96,6 +96,7 @@ These keep every screen looking and moving the same way. The values live in `Acc
 - **Deleting a visit:** `JourneyReplayView` must not read the visit afterwards; `isDeleted` guards this.
 - **`DisclosureGroup` accessibility:** put labels and hints on its label view. On the group itself they replace the text of everything inside.
 - **Journey Replay** shows the visit with `JourneyPathStage`, and `EncounterDetailsView` for one stage or a single moment. Weak points come from `RouteEngine.support`, so Replay and Before You Go always agree. `RouteEngine.supportGap` says what a record leaves out; show it rather than hiding it.
+- **Compare Visits** uses `RouteEngine.support` too. Independent and fixed-feature support count as equally dependable, so the comparison never scores the person. A missing detail gives "not enough recorded", never better or worse. Single moments are compared only when their activity areas match.
 - **Don't use `LazyVStack` for the Journal's visits.** It left visible cards out of the VoiceOver order.
 - **PDF colours are fixed,** because system label colours turn white in dark mode.
 - **A generated PDF is cleared** when any export option changes.
@@ -124,8 +125,8 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | 3a. Route-first Before You Go | Done, awaiting the owner's review |
 | Interface polish: type, spacing, colour, motion | Done, awaiting the owner's review |
 | 3b. Journey Replay as a path, stage by stage | Done, awaiting the owner's review |
-| 3c. Compare Visits side by side, stop by stop | Next |
-| 4. Shorter Quick Moment, camera, delete a place | Not started |
+| 3c. Compare Visits side by side, stage by stage | Done, awaiting the owner's review |
+| 4. Shorter Quick Moment, camera, delete a place | Next |
 | 5. Guided three-minute story, app icon | Not started. A temporary icon supplied by the owner is in place; the final one is still to be decided. |
 | 6. VoiceOver, offline and real-iPhone testing, tester feedback | Not started |
 

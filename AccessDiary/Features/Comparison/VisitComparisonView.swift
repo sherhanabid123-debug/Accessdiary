@@ -1,19 +1,22 @@
 import AccessDiaryCore
 import SwiftUI
 
+/// Two recorded visits, lined up stage by stage.
 struct VisitComparisonView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let place: Place
 
     @State private var firstVisitID: UUID?
     @State private var secondVisitID: UUID?
 
-    private var sortedVisits: [Visit] {
+    private var visits: [Visit] {
         place.sortedVisitsNewestFirst
     }
 
     private var comparison: VisitComparison? {
-        guard let first = sortedVisits.first(where: { $0.id == firstVisitID }),
-              let second = sortedVisits.first(where: { $0.id == secondVisitID }),
+        guard let first = visits.first(where: { $0.id == firstVisitID }),
+              let second = visits.first(where: { $0.id == secondVisitID }),
               first.id != second.id else {
             return nil
         }
@@ -22,49 +25,116 @@ struct VisitComparisonView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.l) {
-                if sortedVisits.count < 2 {
+            VStack(alignment: .leading, spacing: Space.xl) {
+                if visits.count < 2 {
                     ContentUnavailableView(
                         "Need Two Visits to Compare",
                         systemImage: "arrow.left.arrow.right.circle",
-                        description: Text("Record at least two visits to \(place.name) to compare what changed across occasions.")
+                        description: Text("Record at least two visits to \(place.name) to compare what changed.")
                     )
-                } else {
-                    visitSelectorsCard
-
-                    if let comparison {
-                        interpretationCard(comparison.interpretationNote)
-                        contextShiftCard(comparison)
-                        keyObservationsCard(comparison)
-                        stageComparisonsSection(comparison)
-                    }
+                } else if let comparison {
+                    visitsCard(comparison)
+                    changesCard(comparison)
+                    stagesSection(comparison)
                 }
             }
-            .padding()
+            .padding(Space.l)
         }
         .background(Color(.systemGroupedBackground))
         .navigationTitle("Compare Visits")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            if firstVisitID == nil && sortedVisits.count >= 2 {
-                firstVisitID = sortedVisits.last?.id
-                secondVisitID = sortedVisits.first?.id
+        .onAppear(perform: chooseVisits)
+    }
+
+    /// Starts with the oldest and newest visit that are worth comparing: the user's own before samples,
+    /// and full journeys before single moments, which rarely share a stage.
+    private func chooseVisits() {
+        guard comparison == nil else { return }
+        let personal = visits.filter { !$0.isSampleData }
+        let samples = visits.filter(\.isSampleData)
+        func journeys(_ visits: [Visit]) -> [Visit] { visits.filter { $0.encounters.count > 1 } }
+
+        let choices = [journeys(personal), personal, journeys(samples), samples, visits].first { $0.count >= 2 }
+        firstVisitID = choices?.last?.id
+        secondVisitID = choices?.first?.id
+    }
+
+    /// Replaces one side. Choosing the visit already on the other side leaves both as they were.
+    private func replace(_ current: UUID, with new: UUID) {
+        guard new != firstVisitID, new != secondVisitID else { return }
+        withAnimation(reduceMotion ? nil : AccessTheme.motion) {
+            if firstVisitID == current {
+                firstVisitID = new
+            } else {
+                secondVisitID = new
             }
         }
     }
 
-    /// A menu picker indents titles that wrap, so the label is drawn here to stay in line with the card.
-    private func visitMenu(_ title: String, selection: Binding<UUID?>) -> some View {
-        let selected = sortedVisits.first { $0.id == selection.wrappedValue }
-        return Menu {
-            Picker(title, selection: selection) {
-                ForEach(sortedVisits) { visit in
-                    Text(menuTitle(for: visit)).tag(Optional(visit.id))
+    // MARK: - The two visits
+
+    private func visitsCard(_ comparison: VisitComparison) -> some View {
+        AccessibilityAdaptiveStack(spacing: Space.l, verticalAlignment: .top) {
+            visitColumn("Earlier", comparison.earlier, other: comparison.later)
+            Divider()
+            visitColumn("Later", comparison.later, other: comparison.earlier)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessCard()
+    }
+
+    private func visitColumn(_ side: String, _ snapshot: VisitSummarySnapshot, other: VisitSummarySnapshot) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(side)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(AccessTheme.secondaryText)
+
+            // With only two visits there is nothing else to choose.
+            if visits.count > 2 {
+                visitMenu(side, snapshot, other: other)
+            } else {
+                Text(snapshot.title)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text(snapshot.visitedAt.formatted(date: .abbreviated, time: .omitted))
+                if !snapshot.mobilityAidSummary.isEmpty {
+                    Text(snapshot.mobilityAidSummary)
+                }
+                if snapshot.energyContext != .unspecified {
+                    Text(snapshot.energyContext.displayName)
+                }
+                if !snapshot.contextNote.isEmpty {
+                    Text(snapshot.contextNote)
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(AccessTheme.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+
+            if snapshot.isSample {
+                SampleDataBadge()
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func visitMenu(_ side: String, _ snapshot: VisitSummarySnapshot, other: VisitSummarySnapshot) -> some View {
+        Menu {
+            Picker("\(side) visit", selection: Binding(
+                get: { snapshot.visitID },
+                set: { replace(snapshot.visitID, with: $0) }
+            )) {
+                ForEach(visits.filter { $0.id != other.visitID }) { visit in
+                    Text(menuTitle(for: visit)).tag(visit.id)
                 }
             }
         } label: {
-            HStack(spacing: Space.s) {
-                Text(selected.map(menuTitle) ?? "Choose a visit")
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(snapshot.title)
+                    .font(.headline)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -73,188 +143,174 @@ struct VisitComparisonView: View {
                     .accessibilityHidden(true)
             }
             .foregroundStyle(AccessTheme.primary)
-            .frame(minHeight: 44)
+            .frame(minHeight: 44, alignment: .top)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(title)
-        .accessibilityValue(selected.map(menuTitle) ?? "None chosen")
+        .accessibilityLabel("\(side) visit")
+        .accessibilityValue(snapshot.title)
+        .accessibilityHint("Chooses a different visit.")
     }
 
     private func menuTitle(for visit: Visit) -> String {
-        "\(visit.title) (\(visit.visitedAt.formatted(date: .abbreviated, time: .omitted)))"
+        let date = visit.visitedAt.formatted(date: .abbreviated, time: .omitted)
+        return "\(visit.title) (\(date))\(visit.isSampleData ? " • Sample" : "")"
     }
 
-    private var visitSelectorsCard: some View {
+    // MARK: - What changed
+
+    private func changesCard(_ comparison: VisitComparison) -> some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            Text("Select Visits to Compare")
+            Text("What Changed")
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            Text(comparison.headline)
+                .font(.subheadline)
+                .lineSpacing(Space.xs)
+            Text(comparison.interpretationNote)
+                .font(.footnote)
+                .foregroundStyle(AccessTheme.secondaryText)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessCard()
+    }
 
-            visitMenu("First visit", selection: $firstVisitID)
-            visitMenu("Second visit", selection: $secondVisitID)
+    // MARK: - Stage by stage
 
-            if firstVisitID == secondVisitID {
-                Text("Choose two different visits to see differences.")
-                    .font(.footnote)
-                    .foregroundStyle(AccessTheme.uncertain)
+    private func stagesSection(_ comparison: VisitComparison) -> some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            Text("Stage by Stage")
+                .font(.title3.bold())
+                .accessibilityAddTraits(.isHeader)
+            ForEach(comparison.stages) { StageComparisonCard(comparison: $0) }
+        }
+    }
+}
+
+private struct StageComparisonCard: View {
+    let comparison: StageComparison
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Label(comparison.stage.displayName, systemImage: comparison.stage.symbolName)
+                    .labelStyle(CompactLabelStyle())
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                RecordedLine(comparison.change.summary, symbol: style.symbol, color: style.color, tintsText: true)
+                    .font(.subheadline.weight(.medium))
+                    .accessibilityElement(children: .combine)
             }
+
+            AccessibilityAdaptiveStack(spacing: Space.s, verticalAlignment: .top) {
+                column("Earlier", comparison.earlier)
+                column("Later", comparison.later)
+            }
+            // Both boxes take the height of the taller one, so they read as a pair.
+            .fixedSize(horizontal: false, vertical: true)
         }
         .accessCard()
     }
 
-    private func interpretationCard(_ note: String) -> some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            Image(systemName: "info.circle.fill")
-                .foregroundStyle(AccessTheme.primary)
-                .accessibilityHidden(true)
-            Text(note)
-                .font(.footnote)
+    private var style: (symbol: String, color: Color) {
+        switch comparison.change {
+        case .completedOnlyLater: return ("checkmark.circle.fill", AccessTheme.facilitator)
+        case .moreDependable: return ("arrow.up.circle.fill", AccessTheme.facilitator)
+        case .lessDependable: return ("arrow.down.circle.fill", AccessTheme.uncertain)
+        case .completedOnlyEarlier, .completedOnNeither: return ("xmark.octagon.fill", AccessTheme.barrier)
+        case .similarSupport, .sameRecord: return ("equal.circle.fill", AccessTheme.secondaryText)
+        case .notEnoughRecorded, .differentActivities: return ("questionmark.circle", AccessTheme.secondaryText)
+        case .earlierOnly, .laterOnly: return ("circle.lefthalf.filled", AccessTheme.secondaryText)
+        }
+    }
+
+    private func column(_ side: String, _ records: [RouteStage]) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(side)
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(AccessTheme.secondaryText)
+            if records.isEmpty {
+                Text("Not recorded")
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
+            }
+            ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
+                if index > 0 { Divider() }
+                recordView(record)
+            }
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenText(side, records))
+    }
+
+    private func recordView(_ record: RouteStage) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(record.activity)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            RecordedLine(
+                record.outcome.shortLabel,
+                symbol: record.outcome.symbolName,
+                color: record.support == .blocked ? AccessTheme.barrier : AccessTheme.secondaryText
+            )
+            ForEach(record.helpers) { helper in
+                RecordedLine(helper.label, symbol: FactorKind.facilitator.symbolName, color: AccessTheme.facilitator)
+                if helper.dependability != .predictable {
+                    RecordedLine(
+                        helper.dependability.displayName,
+                        symbol: helper.dependability.symbolName,
+                        color: helper.dependability == .uncertain ? AccessTheme.uncertain : AccessTheme.variable,
+                        tintsText: true
+                    )
+                }
+            }
+            if let gap = record.gap {
+                RecordedLine(gap.message, symbol: "info.circle", color: AccessTheme.secondaryText)
+            }
+            ForEach(Array(record.barriers.enumerated()), id: \.offset) { _, barrier in
+                RecordedLine(barrier, symbol: FactorKind.barrier.symbolName, color: AccessTheme.barrier)
+            }
+        }
+        .font(.footnote)
+    }
+
+    private func spokenText(_ side: String, _ records: [RouteStage]) -> String {
+        guard !records.isEmpty else { return "\(side) visit. Not recorded" }
+        var parts = ["\(side) visit"]
+        for record in records {
+            parts += [record.activity, record.outcome.displayName]
+            parts += record.helpers.map { "Helped: \($0.label), \($0.dependability.displayName)" }
+            if let gap = record.gap { parts.append(gap.message) }
+            parts += record.barriers.map { "Difficult: \($0)" }
+        }
+        return parts.joined(separator: ". ")
+    }
+}
+
+private struct RecordedLine: View {
+    let text: String
+    let symbol: String
+    let color: Color
+    var tintsText = false
+
+    init(_ text: String, symbol: String, color: Color, tintsText: Bool = false) {
+        self.text = text
+        self.symbol = symbol
+        self.color = color
+        self.tintsText = tintsText
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Image(systemName: symbol)
+                .foregroundStyle(color)
+                .frame(minWidth: 16)
+                .accessibilityHidden(true)
+            Text(text)
+                .foregroundStyle(tintsText ? color : .primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .accessCard(background: AccessTheme.primarySoft, border: AccessTheme.primary.opacity(0.18))
-    }
-
-    private func contextShiftCard(_ comparison: VisitComparison) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            Text("Context Across Both Visits")
-                .font(.headline)
-
-            AccessibilityAdaptiveStack(spacing: Space.m, verticalAlignment: .top) {
-                visitMiniSummary(label: "Earlier", snapshot: comparison.earlier)
-                visitMiniSummary(label: "Later", snapshot: comparison.later)
-            }
-
-            if !comparison.contextChanges.isEmpty {
-                Divider()
-                ForEach(comparison.contextChanges, id: \.self) { change in
-                    Label(change, systemImage: "arrow.triangle.2.circlepath")
-                        .font(.footnote)
-                        .foregroundStyle(AccessTheme.secondaryText)
-                }
-            }
-        }
-        .accessCard()
-    }
-
-    private func visitMiniSummary(label: String, snapshot: VisitSummarySnapshot) -> some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            Text(label.uppercased())
-                .font(.caption.weight(.bold))
-                .foregroundStyle(AccessTheme.primary)
-            Text(snapshot.title)
-                .font(.subheadline.weight(.semibold))
-            Text(snapshot.visitedAt.formatted(date: .abbreviated, time: .omitted))
-                .font(.footnote)
-                .foregroundStyle(AccessTheme.secondaryText)
-            if !snapshot.mobilityAidSummary.isEmpty {
-                Text(snapshot.mobilityAidSummary)
-                    .font(.footnote)
-                    .foregroundStyle(AccessTheme.secondaryText)
-            }
-            Text("Energy: \(snapshot.energyContext.displayName)")
-                .font(.footnote)
-                .foregroundStyle(AccessTheme.secondaryText)
-        }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
-    }
-
-    private func keyObservationsCard(_ comparison: VisitComparison) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text("Key Differences Observed")
-                .font(.headline)
-            ForEach(comparison.keyObservations, id: \.self) { item in
-                HStack(alignment: .top, spacing: Space.s) {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(AccessTheme.primary)
-                        .font(.footnote)
-                        .padding(.top, 3)
-                        .accessibilityHidden(true)
-                    Text(item)
-                        .font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .accessCard()
-    }
-
-    private func stageComparisonsSection(_ comparison: VisitComparison) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            Text("Stage-by-Stage Breakdown")
-                .font(.headline)
-
-            ForEach(comparison.stageComparisons) { stageComp in
-                VStack(alignment: .leading, spacing: Space.m) {
-                    Label(stageComp.stage.displayName, systemImage: stageComp.stage.symbolName)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(AccessTheme.primary)
-
-                    Text(stageComp.changeSummary)
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(AccessTheme.secondaryText)
-
-                    AccessibilityAdaptiveStack(spacing: Space.m, verticalAlignment: .top) {
-                        stageColumn(
-                            heading: "Earlier",
-                            activity: stageComp.earlierActivity,
-                            outcome: stageComp.earlierOutcome,
-                            barriers: stageComp.earlierBarriers,
-                            facilitators: stageComp.earlierFacilitators
-                        )
-                        stageColumn(
-                            heading: "Later",
-                            activity: stageComp.laterActivity,
-                            outcome: stageComp.laterOutcome,
-                            barriers: stageComp.laterBarriers,
-                            facilitators: stageComp.laterFacilitators
-                        )
-                    }
-                }
-                .accessCard()
-            }
-        }
-    }
-
-    private func stageColumn(
-        heading: String,
-        activity: String?,
-        outcome: EncounterOutcome?,
-        barriers: [String],
-        facilitators: [String]
-    ) -> some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text(heading)
-                .font(.footnote.weight(.bold))
-                .foregroundStyle(AccessTheme.secondaryText)
-
-            if let activity {
-                Text(activity)
-                    .font(.footnote.weight(.semibold))
-                if let outcome {
-                    Text(outcome.shortLabel)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(AccessTheme.primary)
-                }
-                if !barriers.isEmpty {
-                    Text("Barriers: \(barriers.joined(separator: ", "))")
-                        .font(.caption)
-                        .foregroundStyle(AccessTheme.barrier)
-                }
-                if !facilitators.isEmpty {
-                    Text("Helped: \(facilitators.joined(separator: ", "))")
-                        .font(.caption)
-                        .foregroundStyle(AccessTheme.facilitator)
-                }
-            } else {
-                Text("Not recorded in this visit")
-                    .font(.caption)
-                    .foregroundStyle(AccessTheme.secondaryText)
-            }
-        }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: AccessTheme.innerCornerRadius, style: .continuous))
     }
 }

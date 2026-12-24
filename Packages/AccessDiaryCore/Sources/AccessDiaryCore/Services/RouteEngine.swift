@@ -48,6 +48,20 @@ public struct RouteStage: Identifiable, Sendable, Equatable {
     public let helpers: [RouteHelper]
     public let barriers: [String]
     public let gap: SupportGap?
+    public let outcome: EncounterOutcome
+
+    init(_ encounter: Encounter) {
+        id = encounter.id
+        stage = encounter.journeyStage
+        activity = encounter.activityAttempted
+        support = RouteEngine.support(for: encounter)
+        helpers = encounter.facilitators
+            .map { RouteHelper(id: $0.id, label: $0.label, dependability: $0.dependability ?? .predictable) }
+            .sorted { $0.label < $1.label }
+        barriers = encounter.barriers.map(\.label).sorted()
+        gap = RouteEngine.supportGap(for: encounter)
+        outcome = encounter.outcome
+    }
 }
 
 /// One journey exactly as it was recorded. Stages are never combined from different visits.
@@ -131,19 +145,7 @@ public enum RouteEngine {
             visitedAt: visit.visitedAt,
             mobilityAidSummary: visit.mobilityAidSummary,
             isSample: visit.isSampleData,
-            stages: encounters.map { encounter in
-                RouteStage(
-                    id: encounter.id,
-                    stage: encounter.journeyStage,
-                    activity: encounter.activityAttempted,
-                    support: support(for: encounter),
-                    helpers: encounter.facilitators
-                        .map { RouteHelper(id: $0.id, label: $0.label, dependability: $0.dependability ?? .predictable) }
-                        .sorted { $0.label < $1.label },
-                    barriers: encounter.barriers.map(\.label).sorted(),
-                    gap: supportGap(for: encounter)
-                )
-            }
+            stages: encounters.map(RouteStage.init)
         )
     }
 

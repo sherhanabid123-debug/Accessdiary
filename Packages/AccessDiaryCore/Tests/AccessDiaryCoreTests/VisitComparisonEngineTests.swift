@@ -70,11 +70,88 @@ struct VisitComparisonEngineTests {
 
         #expect(comparison.earlier.title == "First Visit")
         #expect(comparison.later.title == "Second Visit")
-        #expect(comparison.contextChanges.contains(where: { $0.contains("KAFOs only") && $0.contains("KAFOs + forearm crutch") }))
-        #expect(comparison.contextChanges.contains(where: { $0.contains("High Fatigue") && $0.contains("Well Rested") }))
-        #expect(comparison.stageComparisons.count == 1)
-        #expect(comparison.stageComparisons.first?.earlierOutcome == .completedWithHumanSupport)
-        #expect(comparison.stageComparisons.first?.laterOutcome == .adaptedAlternative)
+        #expect(comparison.interpretationNote.contains("Equipment and energy also differed."))
+        #expect(comparison.stages.map(\.change) == [.moreDependable])
+        #expect(comparison.stages.first?.earlier.map(\.outcome) == [.completedWithHumanSupport])
+        #expect(comparison.stages.first?.later.map(\.outcome) == [.adaptedAlternative])
+        #expect(comparison.headline == "More dependable support on the later visit: Entrance.")
         #expect(comparison.interpretationNote.localizedCaseInsensitiveContains("not physical capacity alone"))
+    }
+
+    // MARK: - Stage by stage
+
+    private func encounter(
+        _ stage: JourneyStage,
+        _ outcome: EncounterOutcome = .completedWithDeviceOrFeature,
+        helper: SupportDependability? = nil,
+        category: ActivityCategory = .other
+    ) -> Encounter {
+        let encounter = Encounter(
+            journeyStage: stage, activityAttempted: "Try", activityCategory: category, outcome: outcome
+        )
+        if let helper {
+            encounter.factors = [
+                EnvironmentFactor(kind: .facilitator, domain: .physicalAccess, label: "Helper", dependability: helper)
+            ]
+        }
+        return encounter
+    }
+
+    private func compare(_ earlier: [Encounter], _ later: [Encounter]) -> VisitComparison {
+        func visit(_ encounters: [Encounter], at time: TimeInterval) -> Visit {
+            let visit = Visit(visitedAt: Date(timeIntervalSince1970: time), title: "Visit")
+            for (index, encounter) in encounters.enumerated() { encounter.stageOrder = index }
+            visit.encounters = encounters
+            return visit
+        }
+        return VisitComparisonEngine.compare(visit(earlier, at: 0), visit(later, at: 86_400))
+    }
+
+    @Test("Each kind of change is recognised")
+    func changes() {
+        func change(_ a: Encounter, _ b: Encounter) -> StageChange? { compare([a], [b]).stages.first?.change }
+
+        #expect(change(encounter(.exit, helper: .predictable), encounter(.exit, helper: .variable)) == .lessDependable)
+        #expect(change(encounter(.exit, helper: .predictable), encounter(.exit, helper: .predictable)) == .sameRecord)
+        #expect(change(encounter(.exit, .didNotComplete), encounter(.exit)) == .completedOnlyLater)
+        #expect(change(encounter(.exit), encounter(.exit, .didNotComplete)) == .completedOnlyEarlier)
+        #expect(change(encounter(.exit, .didNotComplete), encounter(.exit, .didNotComplete)) == .completedOnNeither)
+    }
+
+    @Test("Doing something independently isn't ranked above using a ramp")
+    func independenceIsNotAScore() {
+        let result = compare([encounter(.entrance, helper: .predictable)], [encounter(.entrance, .completedIndependently)])
+        #expect(result.stages.first?.change == .similarSupport)
+    }
+
+    @Test("Missing details are never read as better or worse")
+    func missingDetailsAreUnknown() {
+        let result = compare([encounter(.entrance, helper: .uncertain)], [encounter(.entrance)])
+        #expect(result.stages.first?.change == .notEnoughRecorded)
+        #expect(result.headline == "Not enough recorded to compare: Entrance.")
+
+        let noStageInCommon = compare([encounter(.parking)], [encounter(.exit)])
+        #expect(noStageInCommon.stages.map(\.change) == [.earlierOnly, .laterOnly])
+        #expect(noStageInCommon.headline.contains("don't share a stage"))
+    }
+
+    @Test("A second attempt at the same stage isn't hidden by the first")
+    func repeatedStageKeepsEveryRecord() {
+        let result = compare(
+            [encounter(.entrance, helper: .predictable)],
+            [encounter(.entrance, helper: .predictable), encounter(.entrance, .didNotComplete)]
+        )
+        #expect(result.stages.first?.later.count == 2)
+        #expect(result.stages.first?.change == .completedOnlyEarlier)
+    }
+
+    @Test("Single moments are only compared when the activity matches")
+    func singleMoments() {
+        let door = encounter(.general, helper: .uncertain, category: .doorsAndHardware)
+        let seat = encounter(.general, helper: .predictable, category: .seatingAndRest)
+        let laterDoor = encounter(.general, helper: .predictable, category: .doorsAndHardware)
+
+        #expect(compare([door], [seat]).stages.first?.change == .differentActivities)
+        #expect(compare([door], [laterDoor]).stages.first?.change == .moreDependable)
     }
 }

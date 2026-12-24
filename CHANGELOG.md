@@ -4,6 +4,25 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Step 3c: Compare Visits stage by stage
+
+- The two visits sit side by side, and each stage says how its support differed: more dependable, less dependable, similar, only recorded once, or not completed.
+- A short "What Changed" summary comes first, with a reminder that differences aren't about physical capacity alone.
+- It opens on two visits worth comparing: personal before sample, and full journeys before single moments.
+- Each visit is marked if it is a sample. The visit chooser appears only when there are more than two visits.
+
+**Fixed:**
+
+- When a stage was recorded twice in one visit, only the first outcome was shown, which could hide a failed attempt.
+- Two single moments were compared even when they were about different activities.
+- Blank equipment or energy was treated as a difference. Blank now means unknown.
+
+**Why:** the old screen listed changes in outcome labels, without saying whether the support was any more dependable.
+
+**Files:** `VisitComparisonEngine.swift`, `RouteEngine.swift`, `VisitComparisonView.swift`
+
+**Checked:** 34 tests (5 new, 1 updated). In the simulator: the sample clinic visits, light and dark mode, very large text, the text VoiceOver would speak, and choosing a third visit. **Not checked:** listening with VoiceOver, Reduce Motion, a real iPhone. Less dependable, not completed, repeated stages and matching single moments are covered by tests only.
+
 ### Step 3b: Journey Replay as a path
 
 - A visit is now one vertical path. The current stage opens in place, and the others stay visible with their outcome, barriers and any weak point.
