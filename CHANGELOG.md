@@ -4,6 +4,28 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Step 4: camera, deleting a place, and an honest recording form
+
+- **Take Photo** opens the iPhone camera from the form. The photo is saved only in the visit, not in the photo library. If camera access is off, the app says how to turn it on.
+- **Delete Place** is in the ••• menu on a place. It first says how many visits go with it. Linked goals are kept.
+- **How Did It Go?** starts unanswered. If skipped, the visit says "Outcome Not Recorded". The full answer shows at very large text sizes.
+- **Stages with no description** now give a warning before saving. They used to be dropped silently, with their photos and notes.
+- An unrecorded outcome never counts as completed. In Before You Go, those journeys rank below ones with every outcome recorded. In Compare Visits, they give "not enough recorded".
+
+**Fixed:**
+
+- The photo library button did nothing when tapped, so photos could not be added.
+- Tall photos were stretched in the PDF.
+- A page left open in another tab kept showing a visit, place or goal after it was deleted.
+
+**Why:** the form could save an answer the person never gave, and could lose what they had entered.
+
+**Saved data:** no model change. `notRecorded` is a new value in the existing outcome text, and older records are unchanged. Outcome text the app doesn't recognise now reads as not recorded.
+
+**Files:** new `CameraPicker.swift` and `DeletedRecord.swift`; `RecordExperienceSheet.swift`, `PlaceDetailView.swift`, `DomainEnums.swift`, `Encounter.swift`, `RouteEngine.swift`, `VisitComparisonEngine.swift`, `PreparationEngine.swift`, `ConsultationPDFExporter.swift`, `project.yml`, and the screens that show outcomes
+
+**Checked:** 44 tests. In the simulator: adding a library photo, the blank stage warning, saving, deleting a place while its visit was open in another tab, and the form in dark mode with very large text. **Not checked:** taking a real photo or the camera permission messages (the simulator has no camera picture), a finished PDF, listening with VoiceOver.
+
 ### Add What Was Difficult and Add What Helped look different
 
 - In the recording form, the first row now has a red warning triangle and the second a green thumbs-up. These are the same icons used in saved visits and Before You Go.

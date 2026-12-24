@@ -18,6 +18,7 @@
 		5D8442ED1511EDC40AE4D5E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD85D2E6A134E4C69EE9FADB /* Assets.xcassets */; };
 		61352DA66F809839A865DAED /* AccessTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA84837963A70F692D0118F5 /* AccessTheme.swift */; };
 		75C31A82C6595E0AB77920EB /* DependabilityBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01D0E1CA30B011D24B42A32 /* DependabilityBadge.swift */; };
+		77474E86AE1FA8E10225230B /* CameraPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BE314E58B45AA9F6238C08E /* CameraPicker.swift */; };
 		7DE23182615A1860E136FBF1 /* SampleDataBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9EF12E204573E1E3F9AB645 /* SampleDataBadge.swift */; };
 		80A3D947F6E77762080E7DE2 /* JourneyReplayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91879DFE403F5913D2334FC9 /* JourneyReplayView.swift */; };
 		889E2E20D54BD1154BEC4778 /* GoalsPatternsTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 267A91CB10F660B41B46502B /* GoalsPatternsTabView.swift */; };
@@ -25,6 +26,7 @@
 		973344BD6C9536FD89953047 /* ShareTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD224095E90949372589176 /* ShareTabView.swift */; };
 		9D55C8F5B4CE32CA363DD94F /* RecordExperienceSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5F64BB294E2482AF6A655BE /* RecordExperienceSheet.swift */; };
 		9E1BC629D9494CEA445D3F03 /* PlacesTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F17B7D35F61C0EE087FC0D23 /* PlacesTabView.swift */; };
+		B33D037B83732461C578F848 /* DeletedRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B46CDBBCC1D5043CD852A90 /* DeletedRecord.swift */; };
 		B858B9EEF6D48E8ACB5C43E0 /* AccessDiaryCore in Frameworks */ = {isa = PBXBuildFile; productRef = 54AC30D00DE6626046F5676A /* AccessDiaryCore */; };
 		B92E1F76C98299C386A14D4C /* FactorPickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = D27C4FAFA26D56C5CBE2FF8B /* FactorPickerSheet.swift */; };
 		B9B962FA259FD0F4A459D1E7 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA64C93CD94F949FD4E3E4A5 /* SettingsView.swift */; };
@@ -52,12 +54,14 @@
 		1D734AD608196BEE89F050A7 /* ConsultationPDFExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConsultationPDFExporter.swift; sourceTree = "<group>"; };
 		22310C2F974226F675065275 /* RecommendedRouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecommendedRouteView.swift; sourceTree = "<group>"; };
 		267A91CB10F660B41B46502B /* GoalsPatternsTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalsPatternsTabView.swift; sourceTree = "<group>"; };
+		2BE314E58B45AA9F6238C08E /* CameraPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPicker.swift; sourceTree = "<group>"; };
 		39FAD981C12C244B2307812F /* AccessDiary.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AccessDiary.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3C9CCC6B4C41B276DE7DBCBB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		456278207B5E33530C5A8327 /* AccessDiaryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessDiaryApp.swift; sourceTree = "<group>"; };
 		4DD224095E90949372589176 /* ShareTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareTabView.swift; sourceTree = "<group>"; };
 		4E5BD7934901F73186F21FF8 /* VisitComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisitComparisonView.swift; sourceTree = "<group>"; };
 		5A07E64DD60399235275D10C /* ImageProcessingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageProcessingService.swift; sourceTree = "<group>"; };
+		5B46CDBBCC1D5043CD852A90 /* DeletedRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletedRecord.swift; sourceTree = "<group>"; };
 		6A5F6354EB1A8CC18753EDEE /* AccessDiaryTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AccessDiaryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6EFD610D98BAF0117F7BFB39 /* PlaceDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetailView.swift; sourceTree = "<group>"; };
 		73525BB239E04FDDD7FE2BBD /* QuickTourView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickTourView.swift; sourceTree = "<group>"; };
@@ -166,6 +170,7 @@
 		AB94127FDFC4334926EA3B1E /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				2BE314E58B45AA9F6238C08E /* CameraPicker.swift */,
 				1D734AD608196BEE89F050A7 /* ConsultationPDFExporter.swift */,
 				A650C1F5E3379087005AECAB /* HapticsService.swift */,
 				5A07E64DD60399235275D10C /* ImageProcessingService.swift */,
@@ -246,6 +251,7 @@
 			isa = PBXGroup;
 			children = (
 				AA84837963A70F692D0118F5 /* AccessTheme.swift */,
+				5B46CDBBCC1D5043CD852A90 /* DeletedRecord.swift */,
 				A01D0E1CA30B011D24B42A32 /* DependabilityBadge.swift */,
 				82A32CAE66FFEA0E665BB099 /* FactorChipView.swift */,
 				F02D77D86ADFFB60EA4903D4 /* OutcomeBadge.swift */,
@@ -376,7 +382,9 @@
 				1443B84C4D3CFC26E1D046D7 /* AccessDiaryApp.swift in Sources */,
 				61352DA66F809839A865DAED /* AccessTheme.swift in Sources */,
 				D631DE15235CE957C9619154 /* AppPreferences.swift in Sources */,
+				77474E86AE1FA8E10225230B /* CameraPicker.swift in Sources */,
 				D7BFD16E9399665BA3E63552 /* ConsultationPDFExporter.swift in Sources */,
+				B33D037B83732461C578F848 /* DeletedRecord.swift in Sources */,
 				75C31A82C6595E0AB77920EB /* DependabilityBadge.swift in Sources */,
 				56DD10FF61A974C40E521421 /* FactorChipView.swift in Sources */,
 				B92E1F76C98299C386A14D4C /* FactorPickerSheet.swift in Sources */,
@@ -560,6 +568,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AccessDiary/Info.plist;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of what was difficult or helped at a place. They stay on this iPhone.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Attach photos of environmental barriers and facilitators to your private on-device records.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -585,6 +594,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = AccessDiary/Info.plist;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Take photos of what was difficult or helped at a place. They stay on this iPhone.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Attach photos of environmental barriers and facilitators to your private on-device records.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;

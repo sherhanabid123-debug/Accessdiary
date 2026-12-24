@@ -126,4 +126,77 @@ struct AccessDiaryAppTests {
         #expect(try context.fetchCount(FetchDescriptor<PhotoEvidence>()) == 0)
         #expect(try context.fetchCount(FetchDescriptor<Place>()) == 1)
     }
+
+    @Test("A skipped question is saved as not recorded")
+    @MainActor
+    func skippedOutcomeIsNotAnAnswer() throws {
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let visit = Visit(title: "Clinic")
+        context.insert(visit)
+        RecordExperienceSheet.apply([DraftEncounter(journeyStage: .entrance, activityAttempted: "Going in")], to: visit, in: context)
+        try context.save()
+        #expect(visit.encounters.first?.outcome == .notRecorded)
+    }
+
+    @Test("Stages that would be left out are named before saving")
+    @MainActor
+    func blankStagesAreNamed() {
+        let described = DraftEncounter(journeyStage: .entrance, activityAttempted: "Going in")
+        let blank = DraftEncounter(journeyStage: .exit, activityAttempted: "  ")
+        #expect(RecordExperienceSheet.blankStageTitle(for: [described]) == nil)
+        #expect(RecordExperienceSheet.blankStageTitle(for: [described, blank]) == "Stage 2 Has No Description")
+        #expect(RecordExperienceSheet.blankStageTitle(for: [blank, described, blank]) == "Stages 1 and 3 Have No Description")
+    }
+
+    @Test("Deleting a place removes its visits but keeps its goals and other places")
+    @MainActor
+    func deletingPlace() throws {
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let place = Place(name: "Clinic")
+        let other = Place(name: "Library")
+        context.insert(place)
+        context.insert(other)
+        let visit = Visit(place: place, title: "Check-up")
+        context.insert(visit)
+        context.insert(Visit(place: other, title: "Books"))
+        RecordExperienceSheet.apply([
+            DraftEncounter(
+                journeyStage: .entrance,
+                activityAttempted: "Going in",
+                factors: [DraftFactor(kind: .barrier, domain: .physicalAccess, label: "Step")],
+                photos: [DraftPhoto(imageData: Data([1]))]
+            )
+        ], to: visit, in: context)
+        let goal = FunctionalGoal(title: "Go in alone", relatedPlace: place)
+        context.insert(goal)
+        try context.save()
+
+        context.delete(place)
+        try context.save()
+
+        #expect(place.isGone)
+        #expect(visit.isGone)
+        #expect(!goal.isGone)
+        #expect(goal.relatedPlace == nil)
+        #expect(try context.fetch(FetchDescriptor<Visit>()).map(\.title) == ["Books"])
+        #expect(try context.fetchCount(FetchDescriptor<Encounter>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<EnvironmentFactor>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<PhotoEvidence>()) == 0)
+    }
+
+    @Test("The delete message says what goes and what stays")
+    @MainActor
+    func deletionMessage() {
+        #expect(PlaceDetailView.deletionMessage(visitCount: 0, goalCount: 0) == "This cannot be undone.")
+        #expect(PlaceDetailView.deletionMessage(visitCount: 3, goalCount: 1)
+            == "This also deletes the 3 visits recorded here, with their notes and photos. The goal linked to it is kept. This cannot be undone.")
+    }
+
+    @Test("Photos keep their shape in the PDF")
+    func pdfPhotosAreNotStretched() {
+        #expect(ConsultationPDFExporter.photoSize(for: CGSize(width: 1200, height: 1600)) == CGSize(width: 135, height: 180))
+        #expect(ConsultationPDFExporter.photoSize(for: CGSize(width: 1600, height: 1200)) == CGSize(width: 220, height: 165))
+    }
 }

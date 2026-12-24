@@ -59,12 +59,13 @@ A stage is as dependable as the **least** dependable thing that helped. Help fro
 A journey with a stage that couldn't be completed is never recommended. The others are compared in this order, and the first difference decides:
 
 1. Includes the entrance
-2. Fewest stages with uncertain support
-3. Fewest stages where what helped wasn't recorded
-4. Fewest stages with variable support
-5. Most complete record
-6. Fewest barriers
-7. Most recent
+2. Fewest stages where the outcome wasn't recorded
+3. Fewest stages with uncertain support
+4. Fewest stages where what helped wasn't recorded
+5. Fewest stages with variable support
+6. Most complete record
+7. Fewest barriers
+8. Most recent
 
 Keep these guarantees:
 
@@ -104,7 +105,9 @@ The app should feel like Mail, Notes or Settings, so nobody has to learn it.
 
 - **Launch:** `Info.plist` sets the launch screen, and `LaunchLoadingView` copies it exactly. Change both together. Keep `INFOPLIST_FILE` in `project.yml`.
 - **Editing a visit** updates existing records through `RecordExperienceSheet.apply`. Don't delete and recreate them.
-- **Deleting a visit:** `JourneyReplayView` must not read the visit afterwards; `isDeleted` guards this.
+- **Deleting a record:** a page must not read it afterwards. `isDeleted` guards the page that deletes it, and `RecordPage` guards the same record open in another tab. Wrap any new page about one record in `RecordPage`.
+- **`EncounterOutcome.notRecorded`** means the person didn't say. Never count it as completed, and never pre-select another answer.
+- **Photo buttons in the form** are plain buttons. A tap gesture added to `PhotosPicker` stopped it opening.
 - **`DisclosureGroup` accessibility:** put labels and hints on its label view. On the group itself they replace the text of everything inside.
 - **Journey Replay** (titled "Visit" on screen) shows the visit with `JourneyPathStage`, and `EncounterDetailsView` for one stage or a single moment. Weak points come from `RouteEngine.support`, so Replay and Before You Go always agree. `RouteEngine.supportGap` says what a record leaves out; show it rather than hiding it.
 - **Compare Visits** uses `RouteEngine.support` too. Independent and fixed-feature support count as equally dependable, so the comparison never scores the person. A missing detail gives "not enough recorded", never better or worse. Single moments are compared only when their activity areas match.
@@ -140,10 +143,10 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | 3b. Journey Replay as a path, stage by stage | Done, awaiting the owner's review |
 | 3c. Compare Visits side by side, stage by stage | Done, awaiting the owner's review |
 | Simpler, more familiar interface | Done, awaiting the owner's review |
-| 4. Camera, delete a place, finish shortening the One Moment form | Next |
-| 5. Guided three-minute story, app icon | Not started. A temporary icon supplied by the owner is in place; the final one is still to be decided. |
+| 4. Camera, delete a place, unanswered outcomes and blank stage warning | Done, awaiting the owner's review. The camera still needs trying on a real iPhone. |
+| 5. Guided three-minute story, app icon | Next. A temporary icon supplied by the owner is in place; the final one is still to be decided. |
 | 6. VoiceOver, offline and real-iPhone testing, tester feedback | Not started |
 
-**Known issues:** tall photos stretch in the PDF; new stages left blank are dropped on save without a message; Erase All leaves old PDFs in temporary storage; photos come only from the library; "How Did It Go?" starts on "Done With a Device or Feature", so an untouched form can save an answer the person didn't choose; with very large text, that answer is cut short in the form.
+**Known issues:** Erase All leaves old PDFs in temporary storage; with very large text, the hint "What were you trying to do?" is cut short in the form.
 
 Update this table, the changelog and the open question whenever a step is finished.

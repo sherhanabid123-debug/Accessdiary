@@ -233,4 +233,51 @@ struct RouteEngineTests {
         #expect(RouteEngine.supportGap(for: helped) == nil)
         #expect(RouteEngine.supportGap(for: blocked) == nil)
     }
+
+    @Test("Not saying how it went is never treated as success")
+    func unrecordedOutcomeIsUnknown() throws {
+        let unknown = visit("Unknown", daysAgo: 1, [
+            Step(stage: .parking, helpers: [.predictable]),
+            Step(stage: .entrance, outcome: .notRecorded, helpers: [.predictable])
+        ])
+        let stage = try #require(unknown.orderedEncounters.last)
+        #expect(RouteEngine.support(for: stage) == .notRecorded)
+        #expect(RouteEngine.supportGap(for: stage) == .outcome)
+
+        // Even a visit that relied on uncertain help is known to have worked once.
+        let relied = visit("Relied", daysAgo: 9, [
+            Step(stage: .parking, helpers: [.predictable]),
+            Step(stage: .entrance, helpers: [.uncertain])
+        ])
+        #expect(winner([unknown, relied]) == "Relied")
+
+        let blocked = visit("Blocked", [
+            Step(stage: .parking),
+            Step(stage: .entrance, outcome: .didNotComplete)
+        ])
+        #expect(RouteEngine.selectRoute(from: [unknown])?.reason == "This is the only journey recorded here.")
+        #expect(RouteEngine.selectRoute(from: [unknown, blocked])?.reason
+            == "Every other journey recorded here had a stage that could not be completed.")
+    }
+
+    @Test("Leaving out a stage whose outcome is unknown elsewhere is not an advantage")
+    func missingStageKeepsUnknownOutcome() {
+        let short = visit("Short", daysAgo: 1, [
+            Step(stage: .parking, helpers: [.predictable]),
+            Step(stage: .entrance, helpers: [.predictable])
+        ])
+        let full = visit("Full", daysAgo: 9, [
+            Step(stage: .parking, helpers: [.predictable]),
+            Step(stage: .entrance, helpers: [.predictable]),
+            Step(stage: .interior, outcome: .notRecorded)
+        ])
+        #expect(winner([short, full]) == "Full")
+    }
+
+    @Test("Text this version doesn't recognise is read as unknown")
+    func unknownSavedOutcome() {
+        let encounter = Encounter(activityAttempted: "Going in")
+        encounter.outcomeRaw = "somethingNewer"
+        #expect(encounter.outcome == .notRecorded)
+    }
 }

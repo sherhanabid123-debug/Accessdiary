@@ -24,6 +24,10 @@ struct VisitComparisonView: View {
     }
 
     var body: some View {
+        RecordPage(record: place) { comparisonContent }
+    }
+
+    private var comparisonContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
                 if visits.count < 2 {
@@ -266,7 +270,8 @@ private struct StageComparisonCard: View {
                     )
                 }
             }
-            if let gap = record.gap {
+            // The outcome line above already says when the outcome is missing.
+            if let gap = record.gap, gap != .outcome {
                 RecordedLine(gap.message, symbol: "info.circle", color: AccessTheme.secondaryText)
             }
             ForEach(Array(record.barriers.enumerated()), id: \.offset) { _, barrier in
@@ -282,7 +287,7 @@ private struct StageComparisonCard: View {
         for record in records {
             parts += [record.activity, record.outcome.displayName]
             parts += record.helpers.map { "Helped: \($0.label), \($0.dependability.displayName)" }
-            if let gap = record.gap { parts.append(gap.message) }
+            if let gap = record.gap, gap != .outcome { parts.append(gap.message) }
             parts += record.barriers.map { "Difficult: \($0)" }
         }
         return parts.joined(separator: ". ")

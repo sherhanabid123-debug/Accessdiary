@@ -11,6 +11,7 @@ struct OutcomeBadge: View {
         case .completedWithHumanSupport: return AccessTheme.uncertain
         case .adaptedAlternative: return AccessTheme.variable
         case .didNotComplete: return AccessTheme.barrier
+        case .notRecorded: return AccessTheme.secondaryText
         }
     }
 
@@ -25,6 +26,6 @@ struct OutcomeBadge: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(background, in: Capsule())
-            .accessibilityLabel("Outcome: \(outcome.displayName)")
+            .accessibilityLabel(outcome == .notRecorded ? outcome.displayName : "Outcome: \(outcome.displayName)")
     }
 }

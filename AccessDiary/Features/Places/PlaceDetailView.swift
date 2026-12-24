@@ -4,10 +4,15 @@ import SwiftUI
 
 struct PlaceDetailView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     let place: Place
 
     @ScaledMetric(relativeTo: .footnote) private var rowIconWidth: CGFloat = 18
     @State private var showingRecordSheet = false
+    @State private var showingDeleteConfirmation = false
+    @State private var isDeleted = false
+    @State private var deleteErrorMessage: String?
 
     private var brief: PreparationBrief {
         PreparationEngine.makeBrief(for: place)
@@ -49,9 +54,19 @@ struct PlaceDetailView: View {
     }
 
     var body: some View {
+        // A deleted record can't be read safely, so stop showing it while the screen closes.
+        if isDeleted {
+            Color(.systemGroupedBackground)
+                .ignoresSafeArea()
+        } else {
+            RecordPage(record: place) { placeContent }
+        }
+    }
+
+    private var placeContent: some View {
         let selection = RouteEngine.selectRoute(for: place)
 
-        List {
+        return List {
             aboutSection
 
             if !visits.isEmpty {
@@ -68,6 +83,59 @@ struct PlaceDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showingRecordSheet) {
             RecordExperienceSheet(preselectedPlace: place)
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button("Delete Place", systemImage: "trash", role: .destructive) {
+                        showingDeleteConfirmation = true
+                    }
+                } label: {
+                    Label("Place Options", systemImage: "ellipsis")
+                }
+            }
+        }
+        .alert("Delete \(place.name)?", isPresented: $showingDeleteConfirmation) {
+            Button("Delete Place", role: .destructive) { deletePlace() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(Self.deletionMessage(visitCount: place.visits.count, goalCount: place.goals.count))
+        }
+        .alert("Could Not Delete Place", isPresented: .init(
+            get: { deleteErrorMessage != nil },
+            set: { if !$0 { deleteErrorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deleteErrorMessage ?? "")
+        }
+    }
+
+    /// Says exactly what goes and what stays, because this can remove many visits at once.
+    static func deletionMessage(visitCount: Int, goalCount: Int) -> String {
+        var sentences: [String] = []
+        if visitCount == 1 {
+            sentences.append("This also deletes the visit recorded here, with its notes and photos.")
+        } else if visitCount > 1 {
+            sentences.append("This also deletes the \(visitCount) visits recorded here, with their notes and photos.")
+        }
+        if goalCount > 0 {
+            sentences.append(goalCount == 1 ? "The goal linked to it is kept." : "The \(goalCount) goals linked to it are kept.")
+        }
+        sentences.append("This cannot be undone.")
+        return sentences.joined(separator: " ")
+    }
+
+    private func deletePlace() {
+        isDeleted = true
+        do {
+            modelContext.delete(place)
+            try modelContext.save()
+            dismiss()
+        } catch {
+            modelContext.rollback()
+            isDeleted = false
+            deleteErrorMessage = error.localizedDescription
         }
     }
 

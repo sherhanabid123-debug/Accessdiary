@@ -18,7 +18,8 @@ struct DraftEncounter: Identifiable {
     var journeyStage: JourneyStage
     var activityAttempted: String = ""
     var activityCategory: ActivityCategory = .enteringBuilding
-    var outcome: EncounterOutcome = .completedWithDeviceOrFeature
+    /// Starts unanswered, so skipping the question never saves an answer the person didn't give.
+    var outcome: EncounterOutcome = .notRecorded
     var factors: [DraftFactor] = []
     var photos: [DraftPhoto] = []
     var notes: String = ""
@@ -26,6 +27,10 @@ struct DraftEncounter: Identifiable {
 }
 
 extension DraftEncounter {
+    var isDescribed: Bool {
+        !activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     var hasOptionalDetails: Bool {
         !photos.isEmpty || !notes.isEmpty || !futureConsideration.isEmpty
     }
@@ -60,6 +65,11 @@ extension DraftEncounter {
             futureConsideration: encounter.futureConsideration
         )
     }
+}
+
+/// The stage a new photo belongs to.
+private struct CameraRequest: Identifiable {
+    let id: UUID
 }
 
 /// Which stage something is being added to, and whether it helped or was difficult.
@@ -103,7 +113,13 @@ struct RecordExperienceSheet: View {
 
     @State private var activePhotoStageID: UUID?
     @State private var selectedPhotoItem: PhotosPickerItem?
+    @State private var showingPhotoLibrary = false
     @State private var isProcessingPhoto: Bool = false
+    @State private var cameraRequest: CameraRequest?
+    @State private var showingCameraAccessAlert = false
+    @State private var showingPhotoError = false
+
+    @State private var showingBlankStageAlert = false
 
     @State private var errorMessage: String?
 
@@ -138,12 +154,20 @@ struct RecordExperienceSheet: View {
         let hasPlace = creatingNewPlace
             ? !newPlaceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             : (selectedPlaceID != nil)
-        let hasValidStage = stages.contains { !$0.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        let hasValidStage = stages.contains(where: \.isDescribed)
         // Clearing a saved stage's text must not silently delete it; stages are removed with the trash button.
         let savedStagesAreNamed = stages.allSatisfy {
-            $0.existingID == nil || !$0.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            $0.existingID == nil || $0.isDescribed
         }
         return hasPlace && hasValidStage && savedStagesAreNamed
+    }
+
+    /// "Stage 2" or "Stages 2 and 3", for stages that would be left out when saving.
+    static func blankStageTitle(for stages: [DraftEncounter]) -> String? {
+        let numbers = stages.indices.filter { !stages[$0].isDescribed }.map { String($0 + 1) }
+        guard !numbers.isEmpty else { return nil }
+        let list = numbers.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
+        return numbers.count == 1 ? "Stage \(list) Has No Description" : "Stages \(list) Have No Description"
     }
 
     var body: some View {
@@ -180,7 +204,13 @@ struct RecordExperienceSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") { saveVisit() }
+                    Button("Save") {
+                        if Self.blankStageTitle(for: stages) == nil {
+                            saveVisit()
+                        } else {
+                            showingBlankStageAlert = true
+                        }
+                    }
                         .fontWeight(.semibold)
                         .disabled(!canSave || isProcessingPhoto)
                 }
@@ -211,18 +241,43 @@ struct RecordExperienceSheet: View {
                     stages[0].journeyStage = .entrance
                 }
             }
+            .photosPicker(isPresented: $showingPhotoLibrary, selection: $selectedPhotoItem, matching: .images)
             .onChange(of: selectedPhotoItem) { _, newItem in
                 guard let newItem, let targetID = activePhotoStageID else { return }
+                selectedPhotoItem = nil
                 Task {
                     isProcessingPhoto = true
-                    defer { isProcessingPhoto = false }
-                    if let raw = try? await newItem.loadTransferable(type: Data.self),
-                       let compressed = await ImageProcessingService.compressJPEGData(from: raw),
-                       let idx = stages.firstIndex(where: { $0.id == targetID }) {
-                        stages[idx].photos.append(DraftPhoto(imageData: compressed))
-                    }
-                    selectedPhotoItem = nil
+                    let raw = try? await newItem.loadTransferable(type: Data.self)
+                    await addPhoto(raw, toStage: targetID)
                 }
+            }
+            .fullScreenCover(item: $cameraRequest) { request in
+                CameraPicker { data in
+                    isProcessingPhoto = true
+                    Task { await addPhoto(data, toStage: request.id) }
+                }
+                .ignoresSafeArea()
+            }
+            .alert("Camera Access Is Off", isPresented: $showingCameraAccessAlert) {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) {
+                        UIApplication.shared.open(url)
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("To take photos here, turn on Camera for AccessDiary in Settings. You can still choose a photo from your library.")
+            }
+            .alert("Could Not Add Photo", isPresented: $showingPhotoError) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Please try again, or choose a different photo.")
+            }
+            .alert(Self.blankStageTitle(for: stages) ?? "", isPresented: $showingBlankStageAlert) {
+                Button("Keep Editing", role: .cancel) {}
+                Button("Save Anyway", role: .destructive) { saveVisit() }
+            } message: {
+                Text("A stage is saved only if you fill in \u{201C}What were you trying to do?\u{201D} Without that, anything you added to it is lost.")
             }
             // Passing the request itself, because separate state could still hold the previous kind when the sheet opens.
             .sheet(item: $factorRequest) { request in
@@ -389,11 +444,7 @@ struct RecordExperienceSheet: View {
             TextField("What were you trying to do?", text: $stages[index].activityAttempted, axis: .vertical)
                 .lineLimit(1...3)
 
-            Picker("How Did It Go?", selection: $stages[index].outcome) {
-                ForEach(EncounterOutcome.allCases) { outcome in
-                    Label(outcome.displayName, systemImage: outcome.symbolName).tag(outcome)
-                }
-            }
+            outcomeMenu(index: index)
 
             if stages[index].outcome == .completedWithHumanSupport {
                 Label("Add who helped below, so you're reminded they may not be there next time.", systemImage: "info.circle.fill")
@@ -451,13 +502,28 @@ struct RecordExperienceSheet: View {
                     }
                 }
 
-                PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
-                    Label(isProcessingPhoto ? "Processing Photo..." : "Add Photo", systemImage: "photo.badge.plus")
+                if CameraPicker.isAvailable {
+                    Button {
+                        if CameraPicker.isAccessBlocked {
+                            showingCameraAccessAlert = true
+                        } else {
+                            cameraRequest = CameraRequest(id: stageID)
+                        }
+                    } label: {
+                        Label("Take Photo", systemImage: "camera")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .disabled(isProcessingPhoto)
+                }
+
+                Button {
+                    activePhotoStageID = stageID
+                    showingPhotoLibrary = true
+                } label: {
+                    Label(isProcessingPhoto ? "Adding Photo…" : "Choose Photo", systemImage: "photo.on.rectangle")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
-                .simultaneousGesture(TapGesture().onEnded {
-                    activePhotoStageID = stageID
-                })
+                .disabled(isProcessingPhoto)
 
                 TextField("Notes", text: $stages[index].notes, axis: .vertical)
                     .lineLimit(2...4)
@@ -477,6 +543,53 @@ struct RecordExperienceSheet: View {
         } header: {
             Text(isJourneyMode ? "Stage \(index + 1)" : "What Happened")
         }
+    }
+
+    private func addPhoto(_ raw: Data?, toStage stageID: UUID) async {
+        defer { isProcessingPhoto = false }
+        guard let raw,
+              let compressed = await ImageProcessingService.compressJPEGData(from: raw),
+              let index = stages.firstIndex(where: { $0.id == stageID }) else {
+            showingPhotoError = true
+            return
+        }
+        stages[index].photos.append(DraftPhoto(imageData: compressed))
+    }
+
+    /// A menu with its own label, because a standard picker cuts long answers short with very large text.
+    private func outcomeMenu(index: Int) -> some View {
+        let outcome = stages[index].outcome
+        let answer = outcome == .notRecorded ? "Choose" : outcome.displayName
+        return Menu {
+            Picker("How Did It Go?", selection: $stages[index].outcome) {
+                ForEach(EncounterOutcome.allCases) { option in
+                    Label(option == .notRecorded ? "Not Recorded" : option.displayName, systemImage: option.symbolName)
+                        .tag(option)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            VStack(alignment: .leading, spacing: Space.s) {
+                Text("How Did It Go?")
+                    .foregroundStyle(Color.primary)
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    if outcome != .notRecorded {
+                        Image(systemName: outcome.symbolName)
+                    }
+                    Text(answer)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.medium))
+                }
+                .foregroundStyle(AccessTheme.primary)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("How Did It Go?")
+        .accessibilityValue(outcome == .notRecorded ? "Not answered" : outcome.displayName)
     }
 
     /// Same red triangle and green thumbs-up as saved visits, so the two rows can be told apart without reading.
@@ -540,7 +653,7 @@ struct RecordExperienceSheet: View {
             }
 
             let resolvedTitle = visitTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-            let fallbackTitle = stages.first?.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Recorded Visit"
+            let fallbackTitle = stages.first(where: \.isDescribed)?.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines) ?? "Recorded Visit"
 
             let visit: Visit
             if let editingVisit {
@@ -569,9 +682,7 @@ struct RecordExperienceSheet: View {
 
     /// Writes the drafts to a visit: updates records that already exist, adds new ones, and deletes removed ones.
     static func apply(_ drafts: [DraftEncounter], to visit: Visit, in context: ModelContext) {
-        let namedDrafts = drafts.filter {
-            !$0.activityAttempted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
+        let namedDrafts = drafts.filter(\.isDescribed)
         let existingEncounters = visit.encounters
         let keptEncounterIDs = Set(namedDrafts.compactMap(\.existingID))
         for encounter in existingEncounters where !keptEncounterIDs.contains(encounter.id) {

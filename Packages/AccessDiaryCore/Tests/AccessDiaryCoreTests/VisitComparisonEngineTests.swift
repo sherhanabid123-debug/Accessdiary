@@ -135,6 +135,16 @@ struct VisitComparisonEngineTests {
         #expect(noStageInCommon.headline.contains("don't share a stage"))
     }
 
+    @Test("Not saying how it went isn't compared as completed")
+    func unrecordedOutcomeIsNotCompleted() {
+        func change(_ a: Encounter, _ b: Encounter) -> StageChange? { compare([a], [b]).stages.first?.change }
+        let unknown = encounter(.exit, .notRecorded, helper: .uncertain)
+
+        #expect(change(encounter(.exit, .didNotComplete), unknown) == .notEnoughRecorded)
+        #expect(change(unknown, encounter(.exit, helper: .predictable)) == .notEnoughRecorded)
+        #expect(change(unknown, encounter(.exit, .didNotComplete)) == .completedOnlyEarlier)
+    }
+
     @Test("A second attempt at the same stage isn't hidden by the first")
     func repeatedStageKeepsEveryRecord() {
         let result = compare(

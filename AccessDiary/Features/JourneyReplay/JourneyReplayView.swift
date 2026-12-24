@@ -28,7 +28,7 @@ struct JourneyReplayView: View {
             Color(.systemGroupedBackground)
                 .ignoresSafeArea()
         } else {
-            visitContent
+            RecordPage(record: visit) { visitContent }
         }
     }
 

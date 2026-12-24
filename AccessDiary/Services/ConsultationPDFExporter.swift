@@ -3,6 +3,13 @@ import Foundation
 import UIKit
 
 enum ConsultationPDFExporter {
+    /// Fits a photo inside its space on the page without changing its shape.
+    static func photoSize(for size: CGSize, within limit: CGSize = CGSize(width: 220, height: 180)) -> CGSize {
+        guard size.width > 0, size.height > 0 else { return limit }
+        let scale = min(limit.width / size.width, limit.height / size.height)
+        return CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+    }
+
     static func exportPDF(from report: ConsultationReport) async throws -> URL {
         try await Task.detached(priority: .userInitiated) {
             let pageRect = CGRect(x: 0, y: 0, width: 612, height: 792) // US Letter
@@ -107,9 +114,7 @@ enum ConsultationPDFExporter {
 
                             for photo in enc.photos {
                                 if let uiImage = UIImage(data: photo.imageData) {
-                                    let maxImgWidth: CGFloat = 220
-                                    let aspect = uiImage.size.height / max(uiImage.size.width, 1)
-                                    let drawSize = CGSize(width: maxImgWidth, height: min(140, maxImgWidth * aspect))
+                                    let drawSize = photoSize(for: uiImage.size)
                                     beginNewPageIfNeeded(neededHeight: drawSize.height + 28)
                                     uiImage.draw(in: CGRect(x: margin + 18, y: y, width: drawSize.width, height: drawSize.height))
                                     y += drawSize.height + 4

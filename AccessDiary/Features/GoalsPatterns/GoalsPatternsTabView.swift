@@ -345,7 +345,7 @@ struct GoalDetailView: View {
             Color(.systemGroupedBackground)
                 .ignoresSafeArea()
         } else {
-            details
+            RecordPage(record: goal) { details }
         }
     }
 

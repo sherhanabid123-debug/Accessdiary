@@ -58,7 +58,7 @@ public final class Encounter {
     }
 
     public var outcome: EncounterOutcome {
-        get { EncounterOutcome(rawValue: outcomeRaw) ?? .completedWithDeviceOrFeature }
+        get { EncounterOutcome(rawValue: outcomeRaw) ?? .notRecorded }
         set { outcomeRaw = newValue.rawValue }
     }
 

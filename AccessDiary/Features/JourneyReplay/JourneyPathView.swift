@@ -91,6 +91,9 @@ struct JourneyPathStage: View {
             } else {
                 summaryLine(encounter.outcome.shortLabel, symbol: encounter.outcome.symbolName, color: AccessTheme.secondaryText)
             }
+            if hidesUnrecordedOutcome {
+                summaryLine(SupportGap.outcome.message, symbol: "info.circle", color: AccessTheme.secondaryText)
+            }
             if !encounter.barriers.isEmpty {
                 summaryLine(barrierCount, symbol: FactorKind.barrier.symbolName, color: AccessTheme.barrier)
             }
@@ -123,15 +126,21 @@ struct JourneyPathStage: View {
         case .variable:
             return ("Used support that isn't always available", SupportDependability.variable.symbolName, AccessTheme.variable)
         case .notRecorded:
-            return ("What helped wasn't recorded", "info.circle", AccessTheme.secondaryText)
+            return ((RouteEngine.supportGap(for: encounter) ?? .everything).message, "info.circle", AccessTheme.secondaryText)
         case .independent, .predictable:
             return nil
         }
     }
 
+    /// The weak point can be about who helped, which would leave out that the outcome is unknown.
+    private var hidesUnrecordedOutcome: Bool {
+        encounter.outcome == .notRecorded && RouteEngine.support(for: encounter) != .notRecorded
+    }
+
     private var closedSpokenText: String {
         var parts = ["Stage \(position) of \(total), \(encounter.journeyStage.displayName)", encounter.activityAttempted]
         parts.append(weakPoint?.text ?? encounter.outcome.displayName)
+        if hidesUnrecordedOutcome { parts.append(SupportGap.outcome.message) }
         if !encounter.barriers.isEmpty { parts.append(barrierCount) }
         return parts.joined(separator: ". ")
     }
@@ -172,7 +181,7 @@ struct EncounterDetailsView: View {
         switch RouteEngine.supportGap(for: encounter) {
         case .person: return SupportGap.person.message
         case .everything: return "Not recorded" // The heading above already says "What Helped".
-        case nil: return nil
+        case .outcome, nil: return nil // The badge already says the outcome wasn't recorded.
         }
     }
 
@@ -278,6 +287,7 @@ extension SupportGap {
         switch self {
         case .person: return "Someone helped, but who wasn't recorded"
         case .everything: return "What helped wasn't recorded"
+        case .outcome: return "How it went wasn't recorded"
         }
     }
 }

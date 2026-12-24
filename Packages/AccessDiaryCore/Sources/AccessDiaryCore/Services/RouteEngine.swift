@@ -7,7 +7,7 @@ public enum RouteSupport: Int, CaseIterable, Sendable, Comparable {
     case independent
     case predictable
     case variable
-    /// Something helped, but the record doesn't say what.
+    /// The record doesn't say what helped, or doesn't say how it went.
     case notRecorded
     case uncertain
     /// The activity could not be completed.
@@ -32,6 +32,8 @@ public enum SupportGap: Sendable, Equatable {
     case person
     /// Something helped, but nothing was added.
     case everything
+    /// The record doesn't say how it went, so it may not have been completed.
+    case outcome
 }
 
 public struct RouteHelper: Identifiable, Sendable, Equatable {
@@ -82,6 +84,11 @@ public struct RouteOption: Identifiable, Sendable, Equatable {
         weakestSupport != .blocked
     }
 
+    /// True when the record doesn't say how at least one stage went.
+    public var hasUnrecordedOutcome: Bool {
+        stages.contains { $0.outcome == .notRecorded }
+    }
+
     func support(at stage: JourneyStage) -> RouteSupport? {
         stages.filter { $0.stage == stage }.map(\.support).max()
     }
@@ -128,9 +135,17 @@ public enum RouteEngine {
             recommended: ranked[0].option,
             alternatives: ranked.dropFirst().map(\.option) + incomplete,
             reason: ranked.count == 1
-                ? "This is the only complete journey recorded here."
+                ? onlyChoiceReason(ranked[0].option, hasIncomplete: !incomplete.isEmpty)
                 : ranked[0].score.reasonForBeating(ranked[1].score)
         )
+    }
+
+    private static func onlyChoiceReason(_ option: RouteOption, hasIncomplete: Bool) -> String {
+        // Without every outcome, the journey can't be called complete.
+        guard option.hasUnrecordedOutcome else { return "This is the only complete journey recorded here." }
+        return hasIncomplete
+            ? "Every other journey recorded here had a stage that could not be completed."
+            : "This is the only journey recorded here."
     }
 
     // MARK: - Reading one visit
@@ -163,6 +178,9 @@ public enum RouteEngine {
             return personWasRecorded(encounter) ? (recorded ?? .uncertain) : .uncertain
         case .completedIndependently:
             return recorded ?? .independent
+        case .notRecorded:
+            // Something may have helped, but that doesn't mean it was completed.
+            return max(recorded ?? .notRecorded, .notRecorded)
         default:
             return recorded ?? .notRecorded
         }
@@ -170,6 +188,7 @@ public enum RouteEngine {
 
     /// What the record leaves out about the help received, or `nil` when nothing is known to be missing.
     public static func supportGap(for encounter: Encounter) -> SupportGap? {
+        if encounter.outcome == .notRecorded { return .outcome }
         if encounter.outcome == .completedWithHumanSupport && !personWasRecorded(encounter) { return .person }
         return support(for: encounter) == .notRecorded ? .everything : nil
     }
@@ -187,6 +206,7 @@ public enum RouteEngine {
     /// Compared from top to bottom; the first difference decides.
     private struct Score {
         let hasEntrance: Bool
+        let unrecordedOutcomes: Int
         let uncertain: Int
         let notRecorded: Int
         let variable: Int
@@ -208,6 +228,10 @@ public enum RouteEngine {
             let supports = option.stages.map(\.support) + assumed
 
             hasEntrance = ownStages.contains(.entrance)
+            unrecordedOutcomes = option.stages.filter { $0.outcome == .notRecorded }.count
+                + missing.filter { stage in
+                    all.contains { $0.stages.contains { $0.stage == stage && $0.outcome == .notRecorded } }
+                }.count
             uncertain = supports.filter { $0 == .uncertain }.count
             notRecorded = supports.filter { $0 == .notRecorded }.count
             variable = supports.filter { $0 == .variable }.count
@@ -218,6 +242,7 @@ public enum RouteEngine {
 
         func isBetter(than other: Score) -> Bool {
             if hasEntrance != other.hasEntrance { return hasEntrance }
+            if unrecordedOutcomes != other.unrecordedOutcomes { return unrecordedOutcomes < other.unrecordedOutcomes }
             if uncertain != other.uncertain { return uncertain < other.uncertain }
             if notRecorded != other.notRecorded { return notRecorded < other.notRecorded }
             if variable != other.variable { return variable < other.variable }
@@ -230,6 +255,9 @@ public enum RouteEngine {
         func reasonForBeating(_ other: Score) -> String {
             if hasEntrance != other.hasEntrance {
                 return "This journey includes a record of getting through the entrance."
+            }
+            if unrecordedOutcomes != other.unrecordedOutcomes {
+                return "This journey has a clearer record of how each stage went."
             }
             if uncertain != other.uncertain {
                 return uncertain == 0

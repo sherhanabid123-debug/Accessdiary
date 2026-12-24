@@ -31,6 +31,7 @@ targets:
         INFOPLIST_FILE: AccessDiary/Info.plist
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_NSCameraUsageDescription: "Take photos of what was difficult or helped at a place. They stay on this iPhone."
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Attach photos of environmental barriers and facilitators to your private on-device records."
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

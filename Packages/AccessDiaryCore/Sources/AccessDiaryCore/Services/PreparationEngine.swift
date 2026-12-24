@@ -345,8 +345,11 @@ public enum PreparationEngine {
             if latestVisit.isMultiStageJourney {
                 let humanCount = latestVisit.orderedEncounters.filter { $0.outcome == .completedWithHumanSupport }.count
                 let blockedCount = latestVisit.orderedEncounters.filter { $0.outcome == .didNotComplete }.count
+                let unknownCount = latestVisit.orderedEncounters.filter { $0.outcome == .notRecorded }.count
                 if blockedCount > 0 {
                     return "Last visit had \(blockedCount) incomplete stage(s) across \(latestVisit.encounters.count) recorded moments."
+                } else if unknownCount > 0 {
+                    return "The last visit doesn't say how \(unknownCount) of its \(latestVisit.encounters.count) stages went."
                 } else if humanCount > 0 {
                     return "Last visit completed across \(latestVisit.encounters.count) stages (\(humanCount) relied on human support)."
                 }

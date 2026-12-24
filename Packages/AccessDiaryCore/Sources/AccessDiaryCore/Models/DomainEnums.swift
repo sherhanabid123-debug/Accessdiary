@@ -136,6 +136,8 @@ public enum EncounterOutcome: String, CaseIterable, Codable, Sendable, Identifia
     case completedWithHumanSupport
     case adaptedAlternative
     case didNotComplete
+    /// The person didn't say. Never treat this as completed.
+    case notRecorded
 
     public var id: String { rawValue }
 
@@ -146,6 +148,7 @@ public enum EncounterOutcome: String, CaseIterable, Codable, Sendable, Identifia
         case .completedWithHumanSupport: return "Done With Someone's Help"
         case .adaptedAlternative: return "Done Another Way"
         case .didNotComplete: return "Couldn't Be Done"
+        case .notRecorded: return "Outcome Not Recorded"
         }
     }
 
@@ -156,6 +159,7 @@ public enum EncounterOutcome: String, CaseIterable, Codable, Sendable, Identifia
         case .completedWithHumanSupport: return "Someone's Help"
         case .adaptedAlternative: return "Another Way"
         case .didNotComplete: return "Couldn't Be Done"
+        case .notRecorded: return "Outcome Not Recorded"
         }
     }
 
@@ -166,6 +170,7 @@ public enum EncounterOutcome: String, CaseIterable, Codable, Sendable, Identifia
         case .completedWithHumanSupport: return "person.2.fill"
         case .adaptedAlternative: return "arrow.triangle.branch"
         case .didNotComplete: return "xmark.octagon.fill"
+        case .notRecorded: return "questionmark.circle"
         }
     }
 

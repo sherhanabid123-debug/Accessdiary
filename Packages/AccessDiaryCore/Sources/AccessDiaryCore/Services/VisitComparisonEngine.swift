@@ -30,7 +30,7 @@ public enum StageChange: Sendable, Equatable {
     /// Similar support, but different barriers or helpers were recorded.
     case similarSupport
     case sameRecord
-    /// At least one visit doesn't say what helped.
+    /// At least one visit doesn't say what helped, or how it went.
     case notEnoughRecorded
     /// Single moments about different activities, so a comparison would mean nothing.
     case differentActivities
@@ -113,12 +113,16 @@ public enum VisitComparisonEngine {
             return .differentActivities
         }
 
+        // Not saying how it went isn't the same as completing it.
+        let oldUnknown = before.contains { $0.outcome == .notRecorded }
+        let newUnknown = after.contains { $0.outcome == .notRecorded }
         switch (old == .blocked, new == .blocked) {
         case (true, true): return .completedOnNeither
-        case (true, false): return .completedOnlyLater
+        case (true, false): return newUnknown ? .notEnoughRecorded : .completedOnlyLater
         case (false, true): return .completedOnlyEarlier
         case (false, false): break
         }
+        guard !oldUnknown, !newUnknown else { return .notEnoughRecorded }
 
         guard let oldLevel = level(old), let newLevel = level(new) else { return .notEnoughRecorded }
         if newLevel < oldLevel { return .moreDependable }

@@ -10,7 +10,10 @@ struct RecommendedRouteView: View {
     private var caution: String? {
         switch route.weakestSupport {
         case .uncertain: return "Part of this visit relied on help that may not be there. Plan for that stop."
-        case .notRecorded: return "Some of what helped on this visit wasn't recorded."
+        case .notRecorded:
+            return route.hasUnrecordedOutcome
+                ? "How part of this visit went wasn't recorded, so it may not have worked."
+                : "Some of what helped on this visit wasn't recorded."
         default: return nil
         }
     }
@@ -18,7 +21,8 @@ struct RecommendedRouteView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.l) {
             VStack(alignment: .leading, spacing: Space.s) {
-                Text("Most dependable way so far")
+                // "Most dependable" would claim too much when the record doesn't say how it went.
+                Text(route.hasUnrecordedOutcome ? "Recorded way so far" : "Most dependable way so far")
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
 
