@@ -113,6 +113,7 @@ The app should feel like Mail, Notes or Settings, so nobody has to learn it.
 - **Compare Visits** uses `RouteEngine.support` too. Independent and fixed-feature support count as equally dependable, so the comparison never scores the person. A missing detail gives "not enough recorded", never better or worse. Single moments are compared only when their activity areas match.
 - **Don't use `LazyVStack` for visits.** It left visible cards out of the VoiceOver order. The Journal is now a `List`.
 - **What Helped / What Was Difficult** opens with `.sheet(item:)`. With a separate true/false flag it could open the wrong one.
+- **Guided story:** `GuidedStory` loads the samples into its own in-memory store. Never point it at the person's records. Its advice comes from `RouteEngine`, so changing the clinic sample or the ranking can change the story; `guidedStoryTellsTheTruth` guards it.
 - **Choosing several items:** `FactorSelection` starts with what the stage already has, and the sheet returns the whole list for that kind, not only the new items. Keep each item's `existingID`, or editing would replace saved records. A helper with no saved answer shows "Not Recorded".
 - **Add Next Stage** suggests the next stage after the last one (`suggestedStage`), never an earlier one.
 - **PDF colours are fixed,** because system label colours turn white in dark mode.
@@ -146,7 +147,8 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | Simpler, more familiar interface | Done, awaiting the owner's review |
 | 4. Camera, delete a place, unanswered outcomes and blank stage warning | Done, awaiting the owner's review. The camera still needs trying on a real iPhone. |
 | Choose several difficulties or helpers at once | Done, awaiting the owner's review |
-| 5. Guided three-minute story, app icon | Next. A temporary icon supplied by the owner is in place; the final one is still to be decided. |
+| 5a. Guided three-minute story | Done, awaiting the owner's review |
+| 5b. Final app icon | Postponed by the owner. A temporary icon they supplied is in place. |
 | 6. VoiceOver, offline and real-iPhone testing, tester feedback | Not started |
 
 **Known issues:** Erase All leaves old PDFs in temporary storage; with very large text, the hint "What were you trying to do?" is cut short in the form.

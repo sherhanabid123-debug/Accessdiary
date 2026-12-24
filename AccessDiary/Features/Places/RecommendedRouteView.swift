@@ -70,6 +70,7 @@ struct RecommendedRouteView: View {
 }
 
 private struct RouteStageRow: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let stage: RouteStage
     let position: Int
     let total: Int
@@ -82,8 +83,11 @@ private struct RouteStageRow: View {
         stage.gap?.message ?? (stage.support == .independent ? "Done independently" : nil)
     }
 
+    /// Very large text needs the full width, so the marker moves above and the line is dropped.
+    private var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
+
     var body: some View {
-        HStack(alignment: .top, spacing: Space.m) {
+        AccessibilityAdaptiveStack(spacing: isStacked ? Space.s : Space.m, verticalAlignment: .top) {
             Image(systemName: stage.stage.symbolName)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(AccessTheme.primary)
@@ -105,7 +109,7 @@ private struct RouteStageRow: View {
                         detail(helper.label, symbol: "hand.thumbsup.fill", color: AccessTheme.facilitator)
                         if helper.dependability != .predictable {
                             CompactDependabilityPill(dependability: helper.dependability)
-                                .padding(.leading, detailIconWidth + 6)
+                                .padding(.leading, isStacked ? 0 : detailIconWidth + 6)
                         }
                     }
                 }
@@ -122,7 +126,7 @@ private struct RouteStageRow: View {
             .padding(.bottom, position == total ? 0 : Space.l)
         }
         .background(alignment: .topLeading) {
-            if position < total {
+            if position < total && !isStacked {
                 Rectangle()
                     .fill(AccessTheme.primary.opacity(0.25))
                     .frame(width: 2)

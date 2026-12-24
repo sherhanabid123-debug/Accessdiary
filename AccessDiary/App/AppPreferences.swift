@@ -30,6 +30,11 @@ final class AppPreferences {
         didSet { UserDefaults.standard.set(defaultMobilityContext, forKey: "ad.defaultMobilityContext") }
     }
 
+    /// The guided story opens by itself only once.
+    var hasSeenStory: Bool {
+        didSet { UserDefaults.standard.set(hasSeenStory, forKey: "ad.hasSeenStory") }
+    }
+
     init() {
         let defaults = UserDefaults.standard
         if defaults.object(forKey: "ad.hapticsEnabled") == nil {
@@ -37,6 +42,7 @@ final class AppPreferences {
         } else {
             self.hapticsEnabled = defaults.bool(forKey: "ad.hapticsEnabled")
         }
+        self.hasSeenStory = defaults.bool(forKey: "ad.hasSeenStory")
         let rawMode = defaults.string(forKey: "ad.defaultCaptureMode") ?? DefaultCaptureMode.quick.rawValue
         self.defaultCaptureMode = DefaultCaptureMode(rawValue: rawMode) ?? .quick
         self.defaultMobilityContext = defaults.string(forKey: "ad.defaultMobilityContext") ?? ""

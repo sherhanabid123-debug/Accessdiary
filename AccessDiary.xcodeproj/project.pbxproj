@@ -10,9 +10,10 @@
 		083D9D686B90A30F7CB657BA /* JourneyPathView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96AB940DB3CAA3E7BEB9F04F /* JourneyPathView.swift */; };
 		0D9E67E3A9B1FB558C02FE0B /* JournalTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDAD46FB10A94E50225A8B18 /* JournalTabView.swift */; };
 		1443B84C4D3CFC26E1D046D7 /* AccessDiaryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 456278207B5E33530C5A8327 /* AccessDiaryApp.swift */; };
-		177135A02BE077D8BE692FFD /* QuickTourView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73525BB239E04FDDD7FE2BBD /* QuickTourView.swift */; };
 		2C5E3D56CB05BBF4DD03FBFA /* VisitComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E5BD7934901F73186F21FF8 /* VisitComparisonView.swift */; };
 		4A27CF7FC159CEF3EEF7BC0E /* AccessDiaryCore in Frameworks */ = {isa = PBXBuildFile; productRef = D7806B031A9B3A44F0BB610A /* AccessDiaryCore */; };
+		4C725E423AAE67C2784B90A2 /* GuidedStoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADEF172BEFFF2D24E2BE6CBB /* GuidedStoryView.swift */; };
+		50DCA75FE56252E1E27977BA /* GuidedStory.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C836625A9251F6482F79F4 /* GuidedStory.swift */; };
 		56DD10FF61A974C40E521421 /* FactorChipView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A32CAE66FFEA0E665BB099 /* FactorChipView.swift */; };
 		57F3AEA23504397D05278115 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89735CB9604B4629BFE773AC /* MainTabView.swift */; };
 		5D8442ED1511EDC40AE4D5E9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FD85D2E6A134E4C69EE9FADB /* Assets.xcassets */; };
@@ -64,7 +65,6 @@
 		5B46CDBBCC1D5043CD852A90 /* DeletedRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletedRecord.swift; sourceTree = "<group>"; };
 		6A5F6354EB1A8CC18753EDEE /* AccessDiaryTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = AccessDiaryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6EFD610D98BAF0117F7BFB39 /* PlaceDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceDetailView.swift; sourceTree = "<group>"; };
-		73525BB239E04FDDD7FE2BBD /* QuickTourView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickTourView.swift; sourceTree = "<group>"; };
 		82A32CAE66FFEA0E665BB099 /* FactorChipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FactorChipView.swift; sourceTree = "<group>"; };
 		89735CB9604B4629BFE773AC /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
 		91879DFE403F5913D2334FC9 /* JourneyReplayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JourneyReplayView.swift; sourceTree = "<group>"; };
@@ -73,6 +73,8 @@
 		A01D0E1CA30B011D24B42A32 /* DependabilityBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DependabilityBadge.swift; sourceTree = "<group>"; };
 		A650C1F5E3379087005AECAB /* HapticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HapticsService.swift; sourceTree = "<group>"; };
 		AA84837963A70F692D0118F5 /* AccessTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessTheme.swift; sourceTree = "<group>"; };
+		ADEF172BEFFF2D24E2BE6CBB /* GuidedStoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidedStoryView.swift; sourceTree = "<group>"; };
+		B7C836625A9251F6482F79F4 /* GuidedStory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidedStory.swift; sourceTree = "<group>"; };
 		B9EF12E204573E1E3F9AB645 /* SampleDataBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleDataBadge.swift; sourceTree = "<group>"; };
 		CDAD46FB10A94E50225A8B18 /* JournalTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JournalTabView.swift; sourceTree = "<group>"; };
 		D27C4FAFA26D56C5CBE2FF8B /* FactorPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FactorPickerSheet.swift; sourceTree = "<group>"; };
@@ -152,6 +154,15 @@
 			path = AccessDiary;
 			sourceTree = "<group>";
 		};
+		7B73C88FB431334BDB2FFECF /* Story */ = {
+			isa = PBXGroup;
+			children = (
+				B7C836625A9251F6482F79F4 /* GuidedStory.swift */,
+				ADEF172BEFFF2D24E2BE6CBB /* GuidedStoryView.swift */,
+			);
+			path = Story;
+			sourceTree = "<group>";
+		};
 		8EF17791A45290E7867183BA /* Features */ = {
 			isa = PBXGroup;
 			children = (
@@ -163,6 +174,7 @@
 				56E43178352002CF2C393EBE /* Places */,
 				D4B7997B239EAE254A728CA3 /* Settings */,
 				CDC1A3858CB21EFF00CB4CA8 /* Share */,
+				7B73C88FB431334BDB2FFECF /* Story */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -182,7 +194,6 @@
 			isa = PBXGroup;
 			children = (
 				CDAD46FB10A94E50225A8B18 /* JournalTabView.swift */,
-				73525BB239E04FDDD7FE2BBD /* QuickTourView.swift */,
 			);
 			path = Journal;
 			sourceTree = "<group>";
@@ -389,6 +400,8 @@
 				56DD10FF61A974C40E521421 /* FactorChipView.swift in Sources */,
 				B92E1F76C98299C386A14D4C /* FactorPickerSheet.swift in Sources */,
 				889E2E20D54BD1154BEC4778 /* GoalsPatternsTabView.swift in Sources */,
+				50DCA75FE56252E1E27977BA /* GuidedStory.swift in Sources */,
+				4C725E423AAE67C2784B90A2 /* GuidedStoryView.swift in Sources */,
 				D7245698C42B60F36CE4A770 /* HapticsService.swift in Sources */,
 				DE129F4E4A5F46B36B16AE1A /* ImageProcessingService.swift in Sources */,
 				0D9E67E3A9B1FB558C02FE0B /* JournalTabView.swift in Sources */,
@@ -398,7 +411,6 @@
 				C2499436B41B591410CDC002 /* OutcomeBadge.swift in Sources */,
 				8C41E663DD9F6DC5D68D9473 /* PlaceDetailView.swift in Sources */,
 				9E1BC629D9494CEA445D3F03 /* PlacesTabView.swift in Sources */,
-				177135A02BE077D8BE692FFD /* QuickTourView.swift in Sources */,
 				D43D4A014AB6FBB0B9694B26 /* RecommendedRouteView.swift in Sources */,
 				9D55C8F5B4CE32CA363DD94F /* RecordExperienceSheet.swift in Sources */,
 				7DE23182615A1860E136FBF1 /* SampleDataBadge.swift in Sources */,

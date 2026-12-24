@@ -249,6 +249,25 @@ struct AccessDiaryAppTests {
         #expect(encounter.factors.first?.detail == "Ask at the desk")
     }
 
+    @Test("The guided story warns about the guard, then points to the ramp")
+    @MainActor
+    func guidedStoryTellsTheTruth() throws {
+        let story = try #require(GuidedStory.load())
+
+        let before = try #require(story.adviceAfterFirstVisit.recommended)
+        #expect(before.id == story.firstVisit.id)
+        #expect(before.weakestSupport == .uncertain)
+
+        let after = try #require(story.adviceAfterBothVisits.recommended)
+        #expect(after.id == story.secondVisit.id)
+        #expect(after.weakestSupport < .uncertain)
+        #expect(story.entranceComparison.change == .moreDependable)
+
+        // Everything shown must be labelled as a sample.
+        #expect(before.isSample && after.isSample)
+        #expect(story.firstVisit.visitedAt < story.secondVisit.visitedAt)
+    }
+
     @Test("The delete message says what goes and what stays")
     @MainActor
     func deletionMessage() {

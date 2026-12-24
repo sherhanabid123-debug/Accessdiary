@@ -4,6 +4,24 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Step 5, part 1: the guided story
+
+- **See How It Works** replaces the written Quick Tour. In six short pages it follows two sample clinic visits: getting in with a guard's help, the warning before going back, the ramp, what changed, the new advice, and then the person's turn.
+- It opens by itself once, only if there are no personal visits. After that it is in the Journal (while samples are there) and always in Settings. It has no timer and can be skipped.
+- The last page leads to Record a Visit, the Share tab, or the app itself.
+
+**Fixed:** with very large text, the "May Not Be There" label made the Before You Go route wider than the screen. Stages now use the full width at those sizes.
+
+**Why:** a judge has about three minutes, and the written tour left them to find the main idea themselves.
+
+**How it stays honest:** the pages use the app's real views and `RouteEngine`, first with one visit and then with both, so the advice really changes. The story has its own temporary copy of the samples and never touches saved records.
+
+**Saved data:** no model change. One new preference, `ad.hasSeenStory`.
+
+**Files:** new `Features/Story/GuidedStory.swift` and `GuidedStoryView.swift`; removed `QuickTourView.swift`; `JournalTabView.swift`, `SettingsView.swift`, `AppPreferences.swift`, `RecommendedRouteView.swift`, `VisitComparisonView.swift`, `AccessDiaryAppTests.swift`
+
+**Checked:** 47 tests, 1 of them new. In the simulator: opening by itself once, all six pages in light mode and in dark mode with very large text, going back, skipping, recording and sharing from the last page, and opening it from Settings with the samples removed. **Not checked:** a real iPhone, listening with VoiceOver, Reduce Motion, how long it takes someone new.
+
 ### Choose several difficulties or helpers at once
 
 - **Add What Was Difficult** and **Add What Helped** now let you tick everything that applies and add it all together. Your own description is added with the ticked items.

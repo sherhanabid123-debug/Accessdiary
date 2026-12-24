@@ -3,6 +3,7 @@ import SwiftData
 import SwiftUI
 
 struct JournalTabView: View {
+    @Environment(AppPreferences.self) private var preferences
     @Binding var selectedTab: AppTab
 
     @Query(sort: \Visit.visitedAt, order: .reverse) private var visits: [Visit]
@@ -10,6 +11,10 @@ struct JournalTabView: View {
 
     @State private var showingRecordSheet = false
     @State private var showingSettings = false
+    @State private var showingStory = false
+    /// Set in Settings, because the story can only open once Settings has closed.
+    @State private var opensStoryNext = false
+    @State private var storyChoice: GuidedStoryView.Destination?
 
     private var hasSampleData: Bool {
         visits.contains(where: \.isSampleData) || places.contains(where: \.isSampleData)
@@ -39,10 +44,10 @@ struct JournalTabView: View {
                 }
 
                 if hasSampleData {
-                    NavigationLink {
-                        QuickTourView()
+                    Button {
+                        showingStory = true
                     } label: {
-                        Label("Take a Quick Tour", systemImage: "questionmark.circle")
+                        Label("See How It Works", systemImage: "play.circle")
                             .frame(minHeight: 32)
                     }
                 }
@@ -107,10 +112,32 @@ struct JournalTabView: View {
             .sheet(isPresented: $showingRecordSheet) {
                 RecordExperienceSheet()
             }
-            .sheet(isPresented: $showingSettings) {
-                SettingsView()
+            .sheet(isPresented: $showingSettings, onDismiss: {
+                if opensStoryNext { showingStory = true }
+                opensStoryNext = false
+            }) {
+                SettingsView { opensStoryNext = true }
+            }
+            .fullScreenCover(isPresented: $showingStory, onDismiss: finishStory) {
+                GuidedStoryView { storyChoice = $0 }
+            }
+            .onAppear {
+                // Only for a new start. Someone with their own visits already knows the app.
+                if !preferences.hasSeenStory, !visits.contains(where: { !$0.isSampleData }) {
+                    showingStory = true
+                }
             }
         }
+    }
+
+    private func finishStory() {
+        preferences.hasSeenStory = true
+        switch storyChoice {
+        case .record: showingRecordSheet = true
+        case .share: selectedTab = .share
+        case nil: break
+        }
+        storyChoice = nil
     }
 }
 

@@ -190,7 +190,7 @@ struct VisitComparisonView: View {
     }
 }
 
-private struct StageComparisonCard: View {
+struct StageComparisonCard: View {
     let comparison: StageComparison
 
     var body: some View {

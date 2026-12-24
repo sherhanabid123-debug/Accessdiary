@@ -7,6 +7,9 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppPreferences.self) private var preferences
 
+    /// Closes Settings and opens the guided story.
+    let onShowStory: () -> Void
+
     @Query private var places: [Place]
     @Query private var goals: [FunctionalGoal]
 
@@ -28,6 +31,15 @@ struct SettingsView: View {
                     Text("Equipment I Usually Use")
                 } footer: {
                     Text("Filled in for you when you record a visit.")
+                }
+
+                Section {
+                    Button("See How It Works") {
+                        onShowStory()
+                        dismiss()
+                    }
+                } footer: {
+                    Text("A short story that uses sample visits.")
                 }
 
                 Section("Recording") {
