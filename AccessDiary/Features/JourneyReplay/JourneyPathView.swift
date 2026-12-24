@@ -192,7 +192,7 @@ struct EncounterDetailsView: View {
             if !encounter.barriers.isEmpty {
                 section("What Was Difficult", color: AccessTheme.barrier) {
                     ForEach(encounter.barriers) { factor in
-                        FactorChipView(kind: .barrier, label: factor.label, domain: factor.domain, dependability: nil)
+                        FactorChipView(kind: .barrier, label: factor.label, domain: factor.domain, dependability: nil, detail: factor.detail)
                     }
                 }
             }
@@ -204,7 +204,8 @@ struct EncounterDetailsView: View {
                             kind: .facilitator,
                             label: factor.label,
                             domain: factor.domain,
-                            dependability: factor.dependability
+                            dependability: factor.dependability,
+                            detail: factor.detail
                         )
                     }
                     if let gapText {

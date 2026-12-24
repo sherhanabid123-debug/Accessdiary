@@ -6,6 +6,8 @@ struct FactorChipView: View {
     let label: String
     let domain: ICFEnvironmentDomain
     let dependability: SupportDependability?
+    var detail: String = ""
+    var onEdit: (() -> Void)?
     var onRemove: (() -> Void)?
 
     private var tint: Color {
@@ -34,6 +36,13 @@ struct FactorChipView: View {
                         .font(.footnote)
                         .foregroundStyle(AccessTheme.secondaryText)
                         .accessibilityLabel("\(kind == .barrier ? "Difficult" : "Helped"), \(domain.displayName)")
+
+                    if !detail.isEmpty {
+                        Text(detail)
+                            .font(.footnote)
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
 
                 Spacer(minLength: 4)
@@ -50,8 +59,24 @@ struct FactorChipView: View {
                 }
             }
 
-            if kind == .facilitator, let dependability {
-                DependabilityBadge(dependability: dependability, compact: false)
+            // Left out when empty, or it would still add space to the card.
+            if (kind == .facilitator && dependability != nil) || onEdit != nil {
+                AccessibilityAdaptiveStack(spacing: Space.s) {
+                    if kind == .facilitator, let dependability {
+                        DependabilityBadge(dependability: dependability, compact: false)
+                    }
+                    if let onEdit {
+                        Button(action: onEdit) {
+                            Text("Edit")
+                                .font(.subheadline)
+                                .foregroundStyle(AccessTheme.primary)
+                                .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Edit \(label)")
+                    }
+                }
             }
         }
         .padding(Space.m)

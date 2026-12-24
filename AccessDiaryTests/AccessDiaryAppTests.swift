@@ -186,6 +186,69 @@ struct AccessDiaryAppTests {
         #expect(try context.fetchCount(FetchDescriptor<PhotoEvidence>()) == 0)
     }
 
+    @Test("Several items can be ticked at once, without adding anything twice")
+    @MainActor
+    func choosingSeveralFactors() throws {
+        let saved = DraftFactor(existingID: UUID(), kind: .facilitator, domain: .physicalAccess, label: "Step-free ramp",
+                                supportSource: .fixedFeature, dependability: .variable, detail: "Wet when it rains")
+        let choices = FactorSelection.choices(for: .facilitator)
+        let ramp = try #require(choices.first { $0.label == "Step-free ramp" })
+        let staff = try #require(choices.first { $0.label == "Staff or security assistance" })
+        let chair = try #require(choices.first { $0.label == "Nearby bench or chair" })
+        let nothing = DraftFactor(kind: .facilitator, domain: .physicalAccess, label: "  ")
+
+        var selection = FactorSelection(kind: .facilitator, existing: [saved])
+        #expect(selection.addedCount(adding: nothing) == 0)
+        selection.toggle(staff)
+        selection.toggle(chair)
+        #expect(selection.addedCount(adding: nothing) == 2)
+        #expect(selection.item(staff.label)?.dependability == .uncertain)
+        #expect(selection.item(chair.label)?.dependability == .variable)
+
+        selection.setDependability(.predictable, for: chair.label)
+        #expect(selection.item(chair.label)?.dependability == .predictable)
+        #expect(selection.item(staff.label)?.dependability == .uncertain)
+
+        // Unticking and ticking again keeps the saved record and its note.
+        selection.toggle(ramp)
+        #expect(selection.item(ramp.label) == nil)
+        selection.toggle(ramp)
+        #expect(selection.item(ramp.label) == saved)
+
+        let repeated = DraftFactor(kind: .facilitator, domain: .physicalAccess, label: " step-free RAMP ")
+        #expect(selection.result(adding: repeated).count == 3)
+        let own = DraftFactor(kind: .facilitator, domain: .humanSupport, label: " My brother ")
+        #expect(selection.result(adding: own).last?.label == "My brother")
+        #expect(selection.addedCount(adding: own) == 3)
+    }
+
+    @Test("Correcting an item updates the saved record")
+    @MainActor
+    func editingFactorUpdatesRecord() throws {
+        let container = try AccessDiarySchema.makeContainer(inMemory: true)
+        let context = container.mainContext
+        let visit = Visit(title: "Clinic")
+        context.insert(visit)
+        RecordExperienceSheet.apply([DraftEncounter(journeyStage: .entrance, activityAttempted: "Going in", factors: [
+            DraftFactor(kind: .facilitator, domain: .physicalAccess, label: "Ramp", supportSource: .fixedFeature, dependability: .predictable)
+        ])], to: visit, in: context)
+        try context.save()
+        let encounter = try #require(visit.encounters.first)
+        let recordID = try #require(encounter.factors.first?.id)
+
+        var draft = DraftEncounter(existing: encounter)
+        draft.factors[0].label = "Folding ramp"
+        draft.factors[0].dependability = .uncertain
+        draft.factors[0].detail = "Ask at the desk"
+        RecordExperienceSheet.apply([draft], to: visit, in: context)
+        try context.save()
+
+        #expect(encounter.factors.map(\.id) == [recordID])
+        #expect(encounter.factors.first?.label == "Folding ramp")
+        #expect(encounter.factors.first?.dependability == .uncertain)
+        #expect(encounter.factors.first?.detail == "Ask at the desk")
+    }
+
     @Test("The delete message says what goes and what stays")
     @MainActor
     func deletionMessage() {

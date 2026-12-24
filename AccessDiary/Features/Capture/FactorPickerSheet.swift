@@ -2,7 +2,7 @@ import AccessDiaryCore
 import SwiftUI
 
 struct DraftFactor: Identifiable, Hashable {
-    let id = UUID()
+    var id = UUID()
     /// Set when this draft came from a saved record, so editing keeps that record.
     var existingID: UUID?
     var kind: FactorKind
@@ -11,143 +11,319 @@ struct DraftFactor: Identifiable, Hashable {
     var supportSource: SupportSource?
     var dependability: SupportDependability?
     var detail: String = ""
+
+    fileprivate func matches(_ other: String) -> Bool {
+        label.trimmed.caseInsensitiveCompare(other.trimmed) == .orderedSame
+    }
 }
 
+private extension String {
+    var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+/// The items ticked in the list. It starts with what the stage already has, so nothing can be added twice.
+struct FactorSelection {
+    let kind: FactorKind
+    let initial: [DraftFactor]
+    private(set) var items: [DraftFactor]
+
+    init(kind: FactorKind, existing: [DraftFactor]) {
+        self.kind = kind
+        initial = existing
+        items = existing
+    }
+
+    static func choices(for kind: FactorKind) -> [DraftFactor] {
+        func difficult(_ label: String, _ domain: ICFEnvironmentDomain) -> DraftFactor {
+            DraftFactor(kind: .barrier, domain: domain, label: label)
+        }
+        func helped(_ label: String, _ domain: ICFEnvironmentDomain, _ source: SupportSource) -> DraftFactor {
+            DraftFactor(kind: .facilitator, domain: domain, label: label, supportSource: source, dependability: source.defaultDependability)
+        }
+        if kind == .barrier {
+            return [
+                difficult("Steps without handrail", .physicalAccess),
+                difficult("Heavy pull/push door", .doorsHardware),
+                difficult("Long walking distance", .distanceEndurance),
+                difficult("Uneven or sloped surface", .physicalAccess),
+                difficult("No seating nearby", .seatingRest),
+                difficult("Crowded or noisy area", .sensoryEnvironment),
+                difficult("Narrow doorway or aisle", .physicalAccess),
+                difficult("Unclear accessible route signage", .wayfinding)
+            ]
+        }
+        return [
+            helped("Sturdy handrail", .physicalAccess, .fixedFeature),
+            helped("Step-free ramp", .physicalAccess, .fixedFeature),
+            helped("Automatic sliding door", .doorsHardware, .fixedFeature),
+            helped("Nearby bench or chair", .seatingRest, .movableFeature),
+            helped("Staff or security assistance", .humanSupport, .staffAssistance),
+            helped("Passerby held door / helped", .humanSupport, .passerbyAssistance),
+            helped("Alternative side entrance", .wayfinding, .personalStrategy),
+            helped("Smooth level flooring", .physicalAccess, .fixedFeature)
+        ]
+    }
+
+    func item(_ label: String) -> DraftFactor? {
+        items.first { $0.matches(label) }
+    }
+
+    /// Ticking an item again brings back the version it started with, including its note.
+    mutating func toggle(_ choice: DraftFactor) {
+        if item(choice.label) != nil {
+            items.removeAll { $0.matches(choice.label) }
+        } else {
+            let original = initial.filter { $0.matches(choice.label) }
+            var new = choice
+            new.id = UUID()
+            items += original.isEmpty ? [new] : original
+        }
+    }
+
+    mutating func setDependability(_ dependability: SupportDependability, for label: String) {
+        guard let index = items.firstIndex(where: { $0.matches(label) }) else { return }
+        items[index].dependability = dependability
+    }
+
+    /// Everything ticked, plus the described item if it isn't there already.
+    func result(adding described: DraftFactor) -> [DraftFactor] {
+        guard !described.label.trimmed.isEmpty, item(described.label) == nil else { return items }
+        return items + [described.cleaned]
+    }
+
+    func addedCount(adding described: DraftFactor) -> Int {
+        let initialIDs = Set(initial.map(\.id))
+        return result(adding: described).filter { !initialIDs.contains($0.id) }.count
+    }
+}
+
+private extension DraftFactor {
+    var cleaned: DraftFactor {
+        var copy = self
+        copy.label = label.trimmed
+        copy.detail = detail.trimmed
+        return copy
+    }
+}
+
+/// Tick everything that applies, then add it all at once.
 struct FactorPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
-    let kind: FactorKind
-    @State private var domain: ICFEnvironmentDomain = .physicalAccess
-    @State private var label: String = ""
-    @State private var supportSource: SupportSource = .fixedFeature
-    @State private var dependability: SupportDependability = .predictable
-    @State private var detail: String = ""
+    private let kind: FactorKind
+    /// The common choices, then anything else this stage already has.
+    private let choices: [DraftFactor]
+    private let onDone: ([DraftFactor]) -> Void
+    @State private var selection: FactorSelection
+    @State private var described: DraftFactor
 
-    let onAdd: (DraftFactor) -> Void
+    init(kind: FactorKind, existing: [DraftFactor], onDone: @escaping ([DraftFactor]) -> Void) {
+        self.kind = kind
+        self.onDone = onDone
+        let common = FactorSelection.choices(for: kind)
+        choices = common + existing.filter { item in !common.contains { $0.matches(item.label) } }
+        _selection = State(initialValue: FactorSelection(kind: kind, existing: existing))
+        _described = State(initialValue: DraftFactor(
+            kind: kind,
+            domain: .physicalAccess,
+            label: "",
+            supportSource: kind == .facilitator ? .fixedFeature : nil,
+            dependability: kind == .facilitator ? .predictable : nil
+        ))
+    }
 
-    private var presets: [(String, ICFEnvironmentDomain, SupportSource?)] {
-        if kind == .barrier {
-            return [
-                ("Steps without handrail", .physicalAccess, nil),
-                ("Heavy pull/push door", .doorsHardware, nil),
-                ("Long walking distance", .distanceEndurance, nil),
-                ("Uneven or sloped surface", .physicalAccess, nil),
-                ("No seating nearby", .seatingRest, nil),
-                ("Crowded or noisy area", .sensoryEnvironment, nil),
-                ("Narrow doorway or aisle", .physicalAccess, nil),
-                ("Unclear accessible route signage", .wayfinding, nil)
-            ]
-        } else {
-            return [
-                ("Sturdy handrail", .physicalAccess, .fixedFeature),
-                ("Step-free ramp", .physicalAccess, .fixedFeature),
-                ("Automatic sliding door", .doorsHardware, .fixedFeature),
-                ("Nearby bench or chair", .seatingRest, .movableFeature),
-                ("Staff or security assistance", .humanSupport, .staffAssistance),
-                ("Passerby held door / helped", .humanSupport, .passerbyAssistance),
-                ("Alternative side entrance", .wayfinding, .personalStrategy),
-                ("Smooth level flooring", .physicalAccess, .fixedFeature)
-            ]
-        }
+    private var hasChanges: Bool {
+        selection.result(adding: described) != selection.initial
+    }
+
+    private var doneTitle: String {
+        let count = selection.addedCount(adding: described)
+        return count == 0 ? "Done" : "Add \(count)"
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Choose One") {
-                    ForEach(presets, id: \.0) { preset in
-                        Button {
-                            label = preset.0
-                            domain = preset.1
-                            if let source = preset.2 {
-                                supportSource = source
-                                dependability = source.defaultDependability
-                            }
-                        } label: {
-                            HStack {
-                                Label {
-                                    Text(preset.0)
-                                        .foregroundStyle(Color.primary)
-                                } icon: {
-                                    Image(systemName: preset.1.symbolName)
-                                }
-                                Spacer()
-                                if label == preset.0 {
-                                    Image(systemName: "checkmark.circle.fill")
-                                        .foregroundStyle(AccessTheme.primary)
-                                }
-                            }
-                            .frame(minHeight: 32)
-                            .contentShape(Rectangle())
+                Section("Choose All That Apply") {
+                    ForEach(choices) { choice in
+                        choiceRow(choice)
+                        if kind == .facilitator, let chosen = selection.item(choice.label) {
+                            dependabilityMenu(for: chosen)
                         }
-                        .accessibilityAddTraits(label == preset.0 ? .isSelected : [])
                     }
                 }
 
                 Section("Or Describe It") {
-                    TextField(
-                        kind == .barrier ? "e.g., 4 steep steps" : "e.g., East side ramp",
-                        text: $label
-                    )
-
-                    Picker("Kind", selection: $domain) {
-                        ForEach(ICFEnvironmentDomain.allCases) { item in
-                            Label(item.displayName, systemImage: item.symbolName)
-                                .tag(item)
-                        }
-                    }
-
-                    if kind == .facilitator {
-                        Picker("Who or What Helped?", selection: $supportSource) {
-                            ForEach(SupportSource.allCases) { source in
-                                Text(source.displayName).tag(source)
-                            }
-                        }
-                        .onChange(of: supportSource) { _, newValue in
-                            dependability = newValue.defaultDependability
-                        }
-
-                        Picker("Will It Be There Next Time?", selection: $dependability) {
-                            ForEach(SupportDependability.allCases) { dep in
-                                Label(dep.displayName, systemImage: dep.symbolName)
-                                    .tag(dep)
-                            }
-                        }
-
-                        Text(dependability.guidanceNote)
-                            .font(.footnote)
-                            .foregroundStyle(AccessTheme.secondaryText)
-                    }
-
-                    TextField("More about it (optional)", text: $detail, axis: .vertical)
-                        .lineLimit(2...4)
+                    FactorFields(factor: $described)
                 }
             }
             .navigationTitle(kind == .barrier ? "What Was Difficult?" : "What Helped?")
             .navigationBarTitleDisplayMode(.inline)
+            // Several ticks are easy to lose with an accidental swipe.
+            .interactiveDismissDisabled(hasChanges)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
-                        let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
-                        guard !trimmed.isEmpty else { return }
-                        onAdd(
-                            DraftFactor(
-                                kind: kind,
-                                domain: domain,
-                                label: trimmed,
-                                supportSource: kind == .facilitator ? supportSource : nil,
-                                dependability: kind == .facilitator ? dependability : nil,
-                                detail: detail.trimmingCharacters(in: .whitespacesAndNewlines)
-                            )
-                        )
+                    Button(doneTitle) {
+                        onDone(selection.result(adding: described))
                         dismiss()
                     }
-                    .disabled(label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(!hasChanges)
                 }
             }
         }
+    }
+
+    private func choiceRow(_ choice: DraftFactor) -> some View {
+        let isChosen = selection.item(choice.label) != nil
+        return Button {
+            selection.toggle(choice)
+        } label: {
+            HStack {
+                Label {
+                    Text(choice.label)
+                        .foregroundStyle(Color.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: choice.domain.symbolName)
+                }
+                Spacer()
+                Image(systemName: isChosen ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(isChosen ? AccessTheme.primary : AccessTheme.secondaryText)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(choice.label)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    private func dependabilityMenu(for factor: DraftFactor) -> some View {
+        // An older record may have no answer. Say so rather than assuming it will be there.
+        let answer = factor.dependability?.displayName ?? "Not Recorded"
+        return Menu {
+            Picker("Will It Be There Next Time?", selection: Binding(
+                get: { factor.dependability },
+                set: { if let new = $0 { selection.setDependability(new, for: factor.label) } }
+            )) {
+                ForEach(SupportDependability.allCases) { option in
+                    Label(option.displayName, systemImage: option.symbolName).tag(Optional(option))
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("Will it be there next time?")
+                    .foregroundStyle(AccessTheme.secondaryText)
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Text(answer)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.footnote.weight(.medium))
+                }
+                .foregroundStyle(AccessTheme.primary)
+            }
+            .font(.subheadline)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("\(factor.label). Will it be there next time?")
+        .accessibilityValue(answer)
+    }
+}
+
+/// Corrects one item that was already added.
+struct FactorEditSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    private let original: DraftFactor
+    private let onSave: (DraftFactor) -> Void
+    @State private var factor: DraftFactor
+
+    init(factor: DraftFactor, onSave: @escaping (DraftFactor) -> Void) {
+        original = factor
+        self.onSave = onSave
+        _factor = State(initialValue: factor)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                FactorFields(factor: $factor)
+            }
+            .navigationTitle(factor.kind == .barrier ? "What Was Difficult" : "What Helped")
+            .navigationBarTitleDisplayMode(.inline)
+            .interactiveDismissDisabled(factor != original)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        onSave(factor.cleaned)
+                        dismiss()
+                    }
+                    .disabled(factor.label.trimmed.isEmpty)
+                }
+            }
+        }
+    }
+}
+
+private struct FactorFields: View {
+    @Binding var factor: DraftFactor
+
+    var body: some View {
+        TextField(
+            factor.kind == .barrier ? "e.g., 4 steep steps" : "e.g., East side ramp",
+            text: $factor.label,
+            axis: .vertical
+        )
+        .accessibilityLabel(factor.kind == .barrier ? "What was difficult" : "What helped")
+
+        Picker("Kind", selection: $factor.domain) {
+            ForEach(ICFEnvironmentDomain.allCases) { item in
+                Label(item.displayName, systemImage: item.symbolName).tag(item)
+            }
+        }
+
+        if factor.kind == .facilitator {
+            // Set together, so the usual answer follows only when the person changes who or what helped.
+            Picker("Who or What Helped?", selection: Binding(
+                get: { factor.supportSource },
+                set: {
+                    factor.supportSource = $0
+                    if let source = $0 { factor.dependability = source.defaultDependability }
+                }
+            )) {
+                if factor.supportSource == nil {
+                    Text("Not Recorded").tag(SupportSource?.none)
+                }
+                ForEach(SupportSource.allCases) { source in
+                    Text(source.displayName).tag(Optional(source))
+                }
+            }
+
+            Picker("Will It Be There Next Time?", selection: $factor.dependability) {
+                if factor.dependability == nil {
+                    Text("Not Recorded").tag(SupportDependability?.none)
+                }
+                ForEach(SupportDependability.allCases) { option in
+                    Label(option.displayName, systemImage: option.symbolName).tag(Optional(option))
+                }
+            }
+
+            if let dependability = factor.dependability {
+                Text(dependability.guidanceNote)
+                    .font(.footnote)
+                    .foregroundStyle(AccessTheme.secondaryText)
+            }
+        }
+
+        TextField("More about it (optional)", text: $factor.detail, axis: .vertical)
+            .lineLimit(2...4)
     }
 }

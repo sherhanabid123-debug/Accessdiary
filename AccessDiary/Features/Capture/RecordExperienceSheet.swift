@@ -77,6 +77,7 @@ private struct FactorRequest: Identifiable {
     let id = UUID()
     let stageID: UUID
     let kind: FactorKind
+    let existing: [DraftFactor]
 }
 
 struct RecordExperienceSheet: View {
@@ -110,6 +111,7 @@ struct RecordExperienceSheet: View {
     ]
 
     @State private var factorRequest: FactorRequest?
+    @State private var factorBeingEdited: DraftFactor?
 
     @State private var activePhotoStageID: UUID?
     @State private var selectedPhotoItem: PhotosPickerItem?
@@ -241,6 +243,7 @@ struct RecordExperienceSheet: View {
                     stages[0].journeyStage = .entrance
                 }
             }
+            .scrollDismissesKeyboard(.immediately)
             .photosPicker(isPresented: $showingPhotoLibrary, selection: $selectedPhotoItem, matching: .images)
             .onChange(of: selectedPhotoItem) { _, newItem in
                 guard let newItem, let targetID = activePhotoStageID else { return }
@@ -281,9 +284,18 @@ struct RecordExperienceSheet: View {
             }
             // Passing the request itself, because separate state could still hold the previous kind when the sheet opens.
             .sheet(item: $factorRequest) { request in
-                FactorPickerSheet(kind: request.kind) { factor in
+                FactorPickerSheet(kind: request.kind, existing: request.existing) { chosen in
                     if let idx = stages.firstIndex(where: { $0.id == request.stageID }) {
-                        stages[idx].factors.append(factor)
+                        stages[idx].factors = stages[idx].factors.filter { $0.kind != request.kind } + chosen
+                    }
+                }
+            }
+            .sheet(item: $factorBeingEdited) { factor in
+                FactorEditSheet(factor: factor) { edited in
+                    for stage in stages.indices {
+                        if let index = stages[stage].factors.firstIndex(where: { $0.id == edited.id }) {
+                            stages[stage].factors[index] = edited
+                        }
                     }
                 }
             }
@@ -308,7 +320,7 @@ struct RecordExperienceSheet: View {
 
             Text(isJourneyMode
                  ? "Go stage by stage, such as parking, entrance, then exit."
-                 : "Record one thing that was difficult, or that helped.")
+                 : "Record one moment: what was difficult, and what helped.")
                 .font(.footnote)
                 .foregroundStyle(AccessTheme.secondaryText)
         }
@@ -457,10 +469,14 @@ struct RecordExperienceSheet: View {
                     kind: factor.kind,
                     label: factor.label,
                     domain: factor.domain,
-                    dependability: factor.dependability
-                ) {
-                    stages[index].factors.removeAll { $0.id == factor.id }
-                }
+                    dependability: factor.dependability,
+                    detail: factor.detail,
+                    onEdit: {
+                        hideKeyboard()
+                        factorBeingEdited = factor
+                    },
+                    onRemove: { stages[index].factors.removeAll { $0.id == factor.id } }
+                )
             }
 
             addFactorButton("Add What Was Difficult", kind: .barrier, stageID: stageID)
@@ -592,11 +608,21 @@ struct RecordExperienceSheet: View {
         .accessibilityValue(outcome == .notRecorded ? "Not answered" : outcome.displayName)
     }
 
+    /// Otherwise the keyboard returns when the list closes and covers what was just added.
+    private func hideKeyboard() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+
     /// Same red triangle and green thumbs-up as saved visits, so the two rows can be told apart without reading.
     private func addFactorButton(_ title: String, kind: FactorKind, stageID: UUID) -> some View {
         let tint = kind == .barrier ? AccessTheme.barrier : AccessTheme.facilitator
         return Button {
-            factorRequest = FactorRequest(stageID: stageID, kind: kind)
+            hideKeyboard()
+            factorRequest = FactorRequest(
+                stageID: stageID,
+                kind: kind,
+                existing: stages.first { $0.id == stageID }?.factors.filter { $0.kind == kind } ?? []
+            )
         } label: {
             HStack(spacing: Space.m) {
                 Image(systemName: kind.symbolName)
@@ -710,7 +736,15 @@ struct RecordExperienceSheet: View {
             for factor in encounter.factors where !keptFactorIDs.contains(factor.id) {
                 context.delete(factor)
             }
-            for factor in draft.factors where factor.existingID == nil {
+            for factor in draft.factors {
+                if let existing = encounter.factors.first(where: { $0.id == factor.existingID }) {
+                    existing.domain = factor.domain
+                    existing.label = factor.label
+                    existing.supportSource = factor.supportSource
+                    existing.dependability = factor.dependability
+                    existing.detail = factor.detail
+                    continue
+                }
                 context.insert(EnvironmentFactor(
                     encounter: encounter,
                     kind: factor.kind,

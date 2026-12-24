@@ -4,6 +4,23 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Choose several difficulties or helpers at once
+
+- **Add What Was Difficult** and **Add What Helped** now let you tick everything that applies and add it all together. Your own description is added with the ticked items.
+- Each ticked helper shows its own "Will it be there next time?" answer, which can be changed there.
+- Items already added show as ticked, so nothing is added twice. Unticking one removes it.
+- **Edit** on an added item corrects it or adds a note.
+- Notes ("More about it") now appear in the form and in the saved visit. They were saved before, but never shown there.
+- The keyboard closes when the form is scrolled or a list is opened. It used to come back and cover what was just added.
+
+**Why:** the owner found that only one item could be chosen each time, so recording three meant opening the list three times.
+
+**Saved data:** no model change. Editing an item updates its existing record. An older helper with no answer shows "Not Recorded", not "Usually There".
+
+**Files:** `FactorPickerSheet.swift`, `RecordExperienceSheet.swift`, `FactorChipView.swift`, `JourneyPathView.swift`, `AccessDiaryAppTests.swift`
+
+**Checked:** 46 tests, 2 of them new. In the simulator: adding two helpers, then three difficulties including a described one; adding a note; saving; removing one by editing the visit; Before You Go; and the helper list in dark mode with very large text. **Not checked:** a real iPhone, listening with VoiceOver, an older helper with no answer on screen.
+
 ### Step 4: camera, deleting a place, and an honest recording form
 
 - **Take Photo** opens the iPhone camera from the form. The photo is saved only in the visit, not in the photo library. If camera access is off, the app says how to turn it on.
