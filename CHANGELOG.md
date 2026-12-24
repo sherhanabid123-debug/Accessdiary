@@ -2,6 +2,29 @@
 
 Newest first. Each entry says what changed, why, and what was checked.
 
+## 25 December 2026
+
+### Largest text, Increase Contrast and Reduce Motion
+
+Earlier checks at "very large text" used AX3, two steps below the largest size. At the largest, AX5, three screens were wider than the iPhone and lost words at both edges.
+
+**Fixed**
+
+- **Cut-off screens:** page 2 of the guided story, Everything Recorded, and Charts and Details. A badge that could not wrap pushed them too wide. Badges now wrap at very large text.
+- **Shortened choices:** "Oth...ace" now reads "Other Place". At very large text, choices in the forms open as their own page, as they already did for What Helped.
+- **Increase Contrast:** our red, green, orange, blue-grey and grey now have stronger versions, at 7:1 or more. Main buttons are a deeper blue in dark mode, where white on pale blue was hard to read.
+- **Starting values** in the recording form are set only once. Returning from a full-page choice would otherwise have switched Whole Visit back to One Moment and removed stages. This was found and fixed before release.
+
+**Why:** the people this app is for are the most likely to use these settings.
+
+**The check is stricter:** it uses AX5, fails if anything is wider than the screen, and covers New Place and Whole Visit. It was run on the old version first and caught exactly the three broken screens.
+
+**Saved data:** no change. At normal settings the app looks the same.
+
+**Files:** `AccessTheme`, the badges, `RecordExperienceSheet`, `FactorPickerSheet`, `PlacesTabView`, `PlaceDetailView`, `GoalsPatternsTabView`, the screens with a main button, and `AccessibilityAuditTests`
+
+**Checked:** 51 tests, and the accessibility check at normal size and at AX5. Screenshots at AX5 with Increase Contrast. With Reduce Motion on, story pages change in one frame instead of fading over about ten. **Not checked:** a real iPhone, or VoiceOver.
+
 ## 24 December 2026
 
 ### Finishing pass: summary, editing and Erase All

@@ -21,44 +21,45 @@ enum Space {
 enum AccessTheme {
     // Primary Apple system accent (adaptive Light/Dark/Increase Contrast)
     static let primary = Color(uiColor: .systemBlue)
+    /// Behind white text. In dark mode with Increase Contrast, system blue turns too pale for white to be read.
+    static let primaryFill = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark && traits.accessibilityContrast == .high
+            ? UIColor(red: 0.00, green: 0.33, blue: 0.76, alpha: 1)
+            : .systemBlue
+    })
     static let primarySoft = Color(uiColor: .systemBlue).opacity(0.08)
 
     // Light colours keep small text at 4.5:1 or more, even on their own soft background over grey.
     // Semantic factor & dependability colors (adaptive for Light & Dark Mode contrast)
-    static let barrier = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 1.00, green: 0.42, blue: 0.38, alpha: 1)
-            : UIColor(red: 0.73, green: 0.15, blue: 0.13, alpha: 1)
-    })
+    static let barrier = adaptive(
+        light: (0.73, 0.15, 0.13), dark: (1.00, 0.42, 0.38),
+        strongLight: (0.48, 0.04, 0.03), strongDark: (1.00, 0.73, 0.70)
+    )
     static let barrierSoft = barrier.opacity(0.08)
 
-    static let facilitator = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.25, green: 0.80, blue: 0.46, alpha: 1)
-            : UIColor(red: 0.06, green: 0.42, blue: 0.22, alpha: 1)
-    })
+    static let facilitator = adaptive(
+        light: (0.06, 0.42, 0.22), dark: (0.25, 0.80, 0.46),
+        strongLight: (0.02, 0.29, 0.14), strongDark: (0.45, 0.92, 0.62)
+    )
     static let facilitatorSoft = facilitator.opacity(0.09)
 
-    static let uncertain = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 1.00, green: 0.68, blue: 0.24, alpha: 1)
-            : UIColor(red: 0.58, green: 0.31, blue: 0.02, alpha: 1)
-    })
+    static let uncertain = adaptive(
+        light: (0.58, 0.31, 0.02), dark: (1.00, 0.68, 0.24),
+        strongLight: (0.40, 0.20, 0.00), strongDark: (1.00, 0.80, 0.48)
+    )
     static let uncertainSoft = uncertain.opacity(0.10)
 
-    static let variable = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.55, green: 0.67, blue: 0.92, alpha: 1)
-            : UIColor(red: 0.27, green: 0.36, blue: 0.56, alpha: 1)
-    })
+    static let variable = adaptive(
+        light: (0.27, 0.36, 0.56), dark: (0.55, 0.67, 0.92),
+        strongLight: (0.16, 0.23, 0.42), strongDark: (0.74, 0.82, 1.00)
+    )
     static let variableSoft = variable.opacity(0.09)
 
     /// Supporting text. Darker than the system secondary label so small text stays readable.
-    static let secondaryText = Color(uiColor: UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? UIColor(red: 0.70, green: 0.70, blue: 0.73, alpha: 1)
-            : UIColor(red: 0.36, green: 0.36, blue: 0.39, alpha: 1)
-    })
+    static let secondaryText = adaptive(
+        light: (0.36, 0.36, 0.39), dark: (0.70, 0.70, 0.73),
+        strongLight: (0.22, 0.22, 0.25), strongDark: (0.86, 0.86, 0.88)
+    )
 
     // Neutral Apple-native styling for sample indicators
     static let sampleAccent = secondaryText
@@ -75,6 +76,22 @@ enum AccessTheme {
 }
 
 extension AccessTheme {
+    typealias RGB = (red: CGFloat, green: CGFloat, blue: CGFloat)
+
+    /// The strong colours are used when Increase Contrast is on. They keep small text at 7:1 or more.
+    private static func adaptive(light: RGB, dark: RGB, strongLight: RGB, strongDark: RGB) -> Color {
+        Color(uiColor: UIColor { traits in
+            let isStrong = traits.accessibilityContrast == .high
+            let rgb = traits.userInterfaceStyle == .dark
+                ? (isStrong ? strongDark : dark)
+                : (isStrong ? strongLight : light)
+            return UIColor(red: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
+        })
+    }
+
+    /// Badges look like capsules on one line, and keep their text inside the shape when it wraps.
+    static let badgeShape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+
     /// The one animation used for state changes. Call sites skip it when Reduce Motion is on.
     static let motion = Animation.snappy(duration: 0.3)
 }
@@ -145,4 +162,36 @@ struct AccessibilityAdaptiveStack<Content: View>: View {
             }
         }
     }
+}
+
+private struct BadgeWrapping: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            content.fixedSize(horizontal: false, vertical: true)
+        } else {
+            content.lineLimit(1).fixedSize()
+        }
+    }
+}
+
+private struct RoomyPicker: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            content.pickerStyle(.navigationLink)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Keeps a badge on one line, except at very large text, where it would push the page off the screen.
+    func badgeWrapping() -> some View { modifier(BadgeWrapping()) }
+
+    /// A menu cuts its answer short at very large text, so there the choices open as a page.
+    func roomyPicker() -> some View { modifier(RoomyPicker()) }
 }

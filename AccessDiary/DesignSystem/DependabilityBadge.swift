@@ -33,7 +33,7 @@ struct DependabilityBadge: View {
         .foregroundStyle(tint)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(background, in: Capsule())
+        .background(background, in: AccessTheme.badgeShape)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Support dependability: \(dependability.displayName)")
         .accessibilityHint(dependability.guidanceNote)

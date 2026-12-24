@@ -265,8 +265,7 @@ private struct PatternDetailsView: View {
             ForEach(report.dependabilityBreakdown) { item in
                 AccessibilityAdaptiveStack(spacing: Space.s, horizontalAlignment: .leading, verticalAlignment: .center) {
                     DependabilityBadge(dependability: item.dependability, compact: false)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: true)
+                        .badgeWrapping()
 
                     Spacer(minLength: 4)
 
@@ -401,6 +400,7 @@ struct GoalDetailView: View {
                         Label(status.displayName, systemImage: status.symbolName).tag(status)
                     }
                 }
+                .roomyPicker()
                 if let place = goal.relatedPlace {
                     LabeledContent("Place", value: place.name)
                 }
@@ -525,6 +525,7 @@ private struct GoalSheet: View {
                                 Text(place.name).tag(Optional(place.id))
                             }
                         }
+                        .roomyPicker()
                     }
                 }
             }

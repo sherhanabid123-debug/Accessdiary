@@ -84,9 +84,11 @@ struct RecordExperienceSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppPreferences.self) private var preferences
 
     @Query(sort: \Place.name) private var places: [Place]
+    @State private var hasSetStartingValues = false
 
     let preselectedPlace: Place?
     let editingVisit: Visit?
@@ -218,7 +220,10 @@ struct RecordExperienceSheet: View {
                 }
             }
             .onAppear {
-                guard editingVisit == nil else { return }
+                // Returning from a choice shown as its own page counts as appearing again. Starting values
+                // must only be set once, or they would replace what the person has entered.
+                guard editingVisit == nil, !hasSetStartingValues else { return }
+                hasSetStartingValues = true
                 isJourneyMode = (preferences.defaultCaptureMode == .journey)
                 if mobilityAidSummary.isEmpty {
                     mobilityAidSummary = preferences.defaultMobilityContext
@@ -341,6 +346,7 @@ struct RecordExperienceSheet: View {
                         Text(place.name).tag(Optional(place.id))
                     }
                 }
+                .roomyPicker()
             }
 
             if creatingNewPlace || places.isEmpty {
@@ -350,6 +356,7 @@ struct RecordExperienceSheet: View {
                         Label(category.displayName, systemImage: category.symbolName).tag(category)
                     }
                 }
+                .roomyPicker()
             }
 
             DatePicker("When", selection: $visitedAt, displayedComponents: [.date, .hourAndMinute])
@@ -398,6 +405,7 @@ struct RecordExperienceSheet: View {
                         Label(item.displayName, systemImage: item.symbolName).tag(item)
                     }
                 }
+                .roomyPicker()
                 PromptField("Conditions (e.g., rain, crowds)", text: $visitContextNote, axis: .vertical)
                     .lineLimit(1...3)
             } label: {
@@ -417,39 +425,52 @@ struct RecordExperienceSheet: View {
         }
     }
 
+    private func stagePicker(index: Int) -> some View {
+        Picker("Stage", selection: $stages[index].journeyStage) {
+            ForEach(JourneyStage.allCases) { stage in
+                Label(stage.displayName, systemImage: stage.symbolName).tag(stage)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func stageOptions(index: Int) -> some View {
+        if stages.count > 1 {
+            Menu {
+                Button("Move Up", systemImage: "arrow.up") {
+                    stages.swapAt(index, index - 1)
+                }
+                .disabled(index == 0)
+                Button("Move Down", systemImage: "arrow.down") {
+                    stages.swapAt(index, index + 1)
+                }
+                .disabled(index == stages.count - 1)
+                Button("Remove Stage", systemImage: "trash", role: .destructive) {
+                    stages.remove(at: index)
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.title3)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Stage \(index + 1) options")
+        }
+    }
+
     @ViewBuilder
     private func stageSection(index: Int) -> some View {
         let stageID = stages[index].id
         Section {
             if isJourneyMode {
-                HStack {
-                    Picker("Stage", selection: $stages[index].journeyStage) {
-                        ForEach(JourneyStage.allCases) { stage in
-                            Label(stage.displayName, systemImage: stage.symbolName).tag(stage)
-                        }
-                    }
-
-                    if stages.count > 1 {
-                        Menu {
-                            Button("Move Up", systemImage: "arrow.up") {
-                                stages.swapAt(index, index - 1)
-                            }
-                            .disabled(index == 0)
-                            Button("Move Down", systemImage: "arrow.down") {
-                                stages.swapAt(index, index + 1)
-                            }
-                            .disabled(index == stages.count - 1)
-                            Button("Remove Stage", systemImage: "trash", role: .destructive) {
-                                stages.remove(at: index)
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis.circle")
-                                .font(.title3)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Stage \(index + 1) options")
+                if dynamicTypeSize.isAccessibilitySize {
+                    stagePicker(index: index).roomyPicker()
+                    stageOptions(index: index)
+                } else {
+                    HStack {
+                        stagePicker(index: index)
+                        stageOptions(index: index)
                     }
                 }
             }
@@ -559,6 +580,7 @@ struct RecordExperienceSheet: View {
                         Label(category.displayName, systemImage: category.symbolName).tag(category)
                     }
                 }
+                .roomyPicker()
             } label: {
                 Text("Photo, Notes & Reminder (Optional)")
                     .font(.subheadline.weight(.semibold))

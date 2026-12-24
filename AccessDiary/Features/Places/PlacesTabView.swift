@@ -40,6 +40,7 @@ struct PlacesTabView: View {
                             showingAddPlace = true
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(AccessTheme.primaryFill)
                         .buttonBorderShape(.capsule)
                     }
                     .listRowBackground(Color.clear)
@@ -262,6 +263,7 @@ struct PlaceSheet: View {
                             Label(item.displayName, systemImage: item.symbolName).tag(item)
                         }
                     }
+                    .roomyPicker()
                     PromptField("General notes (optional)", text: $notes, axis: .vertical)
                         .lineLimit(2...4)
                 }

@@ -273,20 +273,7 @@ struct FactorEditSheet: View {
     }
 }
 
-private extension View {
-    /// A menu cuts its answer short at very large text, so there the choices open as a page.
-    @ViewBuilder
-    func roomyPicker(_ isLarge: Bool) -> some View {
-        if isLarge {
-            pickerStyle(.navigationLink)
-        } else {
-            self
-        }
-    }
-}
-
 private struct FactorFields: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Binding var factor: DraftFactor
 
     var body: some View {
@@ -302,7 +289,7 @@ private struct FactorFields: View {
                 Label(item.displayName, systemImage: item.symbolName).tag(item)
             }
         }
-        .roomyPicker(dynamicTypeSize.isAccessibilitySize)
+        .roomyPicker()
 
         if factor.kind == .facilitator {
             // Set together, so the usual answer follows only when the person changes who or what helped.
@@ -320,7 +307,7 @@ private struct FactorFields: View {
                     Text(source.displayName).tag(Optional(source))
                 }
             }
-            .roomyPicker(dynamicTypeSize.isAccessibilitySize)
+            .roomyPicker()
 
             Picker("Will It Be There Next Time?", selection: $factor.dependability) {
                 if factor.dependability == nil {
@@ -330,7 +317,7 @@ private struct FactorFields: View {
                     Label(option.displayName, systemImage: option.symbolName).tag(Optional(option))
                 }
             }
-            .roomyPicker(dynamicTypeSize.isAccessibilitySize)
+            .roomyPicker()
 
             if let dependability = factor.dependability {
                 Text(dependability.guidanceNote)

@@ -152,7 +152,7 @@ struct JourneyPathStage: View {
             .frame(width: markerSize, height: markerSize)
             .background(
                 isOpen
-                    ? (isBlocked ? Color(uiColor: .systemRed) : AccessTheme.primary)
+                    ? (isBlocked ? Color(uiColor: .systemRed) : AccessTheme.primaryFill)
                     : (isBlocked ? AccessTheme.barrierSoft : AccessTheme.primarySoft),
                 in: Circle()
             )

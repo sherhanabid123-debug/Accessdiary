@@ -499,13 +499,12 @@ struct PlaceDetailBadgePill: View {
 
             Text(title)
                 .font(.caption.weight(.semibold))
-                .lineLimit(1)
         }
         .foregroundStyle(foregroundColor)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(backgroundColor, in: Capsule())
-        .fixedSize(horizontal: true, vertical: true)
+        .background(backgroundColor, in: AccessTheme.badgeShape)
+        .badgeWrapping()
         .layoutPriority(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)

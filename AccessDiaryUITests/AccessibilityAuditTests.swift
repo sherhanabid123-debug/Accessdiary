@@ -3,9 +3,9 @@ import XCTest
 /// Runs Apple's accessibility audit on every main screen, using the sample visits.
 /// Nothing here saves, changes or deletes a record.
 ///
-/// Missing names and small tap areas fail the test. Contrast, clipping and text size are only printed,
+/// Missing names, small tap areas and anything wider than the screen fail the test. Contrast, clipping and text size are only printed,
 /// because the audit also flags Apple's own buttons and text that is half scrolled off the screen.
-/// Set `TEST_RUNNER_AUDIT_LARGE=1` to use dark mode with very large text.
+/// Set `TEST_RUNNER_AUDIT_LARGE=1` to use dark mode with the largest text there is (AX5).
 /// Run it on one simulator: several at once overloaded the Mac and were no faster.
 @MainActor
 class AuditCase: XCTestCase {
@@ -18,7 +18,7 @@ class AuditCase: XCTestCase {
         app.launchArguments = ["-ad.hasSeenStory", "YES"]
         let isLarge = ProcessInfo.processInfo.environment["AUDIT_LARGE"] == "1"
         if isLarge {
-            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
         XCUIDevice.shared.appearance = isLarge ? .dark : .light
         app.launch()
@@ -43,6 +43,8 @@ class AuditCase: XCTestCase {
         picture.name = screen
         picture.lifetime = .keepAlways
         add(picture)
+        let tooWide = try wideElements(in: app.snapshot())
+        XCTAssertTrue(tooWide.isEmpty, "\(screen) is wider than the screen: \(tooWide)", file: file, line: line)
         let mustPass: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .elementDetection, .trait]
         try app.performAccessibilityAudit { issue in
             let element = issue.element
@@ -52,6 +54,22 @@ class AuditCase: XCTestCase {
             if issue.auditType == .elementDetection, element == nil { return true }
             return !mustPass.contains(issue.auditType)
         }
+    }
+
+    /// Names whatever passes the left or right edge. One long badge can push a whole page wider than the
+    /// screen and cut off every line, which Apple's audit doesn't report.
+    private func wideElements(in root: XCUIElementSnapshot) -> [String] {
+        let screen = root.frame
+        var found: [String] = []
+        func visit(_ element: XCUIElementSnapshot) {
+            let frame = element.frame
+            if !element.label.isEmpty, frame.width > 0, frame.minX < screen.minX - 1 || frame.maxX > screen.maxX + 1 {
+                found.append("\(element.label) \(Int(frame.minX)) to \(Int(frame.maxX))")
+            }
+            element.children.forEach(visit)
+        }
+        visit(root)
+        return found
     }
 }
 
@@ -76,6 +94,11 @@ final class RecordingAudit: AuditCase {
         app.buttons["Done"].tap()
         open("Record a Visit")
         try audit("Record")
+        app.buttons["Whole Visit"].tap()
+        app.swipeUp()
+        try audit("Record a whole visit")
+        app.swipeDown()
+        app.buttons["One Moment"].tap()
         open("Add What Helped")
         open("Step-free ramp")
         try audit("What Helped")
@@ -85,6 +108,24 @@ final class RecordingAudit: AuditCase {
         open("Edit Step-free ramp")
         try audit("Edit item")
     }
+
+    /// At the largest text, a choice opens as its own page. Coming back must keep what was entered.
+    func testChoicesKeepTheForm() throws {
+        launch()
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["AUDIT_LARGE"] == "1", "Only at the largest text")
+        open("Record a Visit")
+        app.buttons["Whole Visit"].tap()
+        app.swipeUp(velocity: .slow)
+        open("Stage")
+        try audit("Stage choices")
+        open("Path to the Entrance")
+        try audit("Stage chosen")
+        open("Add Next Stage")
+        app.swipeUp(velocity: .slow)
+        try audit("Two stages")
+        for _ in 0..<12 where !app.buttons["Whole Visit"].exists { app.swipeDown() }
+        XCTAssertTrue(app.buttons["Whole Visit"].isSelected)
+    }
 }
 
 @MainActor
@@ -93,6 +134,9 @@ final class PlacesAudit: AuditCase {
         launch()
         tab("Places")
         try audit("Places")
+        app.navigationBars.buttons["Add Place"].tap()
+        try audit("New Place")
+        app.buttons["Cancel"].tap()
         open("City General Outpatient Clinic")
         try audit("Place")
         app.swipeUp()

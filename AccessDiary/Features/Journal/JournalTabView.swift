@@ -38,6 +38,7 @@ struct JournalTabView: View {
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(AccessTheme.primaryFill)
                     .buttonBorderShape(.capsule)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)

@@ -245,6 +245,7 @@ struct JourneyReplayView: View {
                 .frame(maxWidth: .infinity, minHeight: 36)
             }
             .buttonStyle(.borderedProminent)
+            .tint(AccessTheme.primaryFill)
         }
         .buttonBorderShape(.capsule)
         // The bar covers the page, so it stops growing before it hides the stage being read.

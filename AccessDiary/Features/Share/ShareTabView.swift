@@ -127,11 +127,13 @@ struct ShareTabView: View {
                             exportLabel("Share PDF", symbol: "square.and.arrow.up")
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(AccessTheme.primaryFill)
                     } else {
                         Button(action: generatePDF) {
                             exportLabel(isExportingPDF ? "Creating PDF…" : "Create PDF", symbol: "doc.richtext")
                         }
                         .buttonStyle(.borderedProminent)
+                        .tint(AccessTheme.primaryFill)
                         .disabled(chosenPlaces.isEmpty || isExportingPDF)
                     }
 

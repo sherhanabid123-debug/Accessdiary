@@ -89,6 +89,9 @@ These keep every screen looking and moving the same way. The values live in `Acc
 | Type | SF Pro text styles only. Sections `.title3.bold()`, card titles `.headline`, reading text `.subheadline`, details `.footnote`. `.caption` is for badges only. |
 | Supporting text | `AccessTheme.secondaryText`, not `.secondary`, which is too pale at small sizes |
 | Motion | `AccessTheme.motion`, skipped when Reduce Motion is on. Tappable cards use `CardButtonStyle`. |
+| Badges | Use `badgeWrapping()` and `AccessTheme.badgeShape`. A badge forced onto one line makes the whole page too wide at the largest text. |
+| Pickers in forms | Add `roomyPicker()`, so long answers aren't cut short at very large text |
+| White text on blue | Use `AccessTheme.primaryFill` behind it, not `primary`, which is pale in dark mode with Increase Contrast |
 | Long titles | Add `.fixedSize(horizontal: false, vertical: true)` where a title sits beside a badge, or it can be cut off |
 | Icons beside text | `minWidth`, never a fixed `width`, so they don't overlap large text |
 
@@ -108,6 +111,7 @@ The app should feel like Mail, Notes or Settings, so nobody has to learn it.
 - **Launch:** `Info.plist` sets the launch screen, and `LaunchLoadingView` copies it exactly. Change both together. Keep `INFOPLIST_FILE` in `project.yml`.
 - **Editing a visit** updates existing records through `RecordExperienceSheet.apply`. Don't delete and recreate them.
 - **Deleting a record:** a page must not read it afterwards. `isDeleted` guards the page that deletes it, and `RecordPage` guards the same record open in another tab. Wrap any new page about one record in `RecordPage`.
+- **Recording form starting values** are set once (`hasSetStartingValues`). `onAppear` runs again after a full-page choice and would erase what was entered.
 - **`EncounterOutcome.notRecorded`** means the person didn't say. Never count it as completed, and never pre-select another answer.
 - **Photo buttons in the form** are plain buttons. A tap gesture added to `PhotosPicker` stopped it opening.
 - **`DisclosureGroup` accessibility:** put labels and hints on its label view. On the group itself they replace the text of everything inside.
@@ -136,7 +140,7 @@ After adding, moving or removing source files, run `xcodegen generate`. Change b
 # App tests: replace the name with an installed simulator
 xcodebuild test -project AccessDiary.xcodeproj -scheme AccessDiary -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
 # Accessibility audit, about 4 minutes. Run it after changing a screen, on one simulator only.
-# Put TEST_RUNNER_AUDIT_LARGE=1 in front for dark mode with very large text, and look at the pictures it saves.
+# Put TEST_RUNNER_AUDIT_LARGE=1 in front for dark mode with the largest text (AX5), and look at the pictures it saves.
 xcodebuild test -project AccessDiary.xcodeproj -scheme AccessibilityAudit -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -parallel-testing-enabled NO
 ```
 
@@ -159,6 +163,9 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | 5b. Final app icon | Postponed by the owner. A temporary icon they supplied is in place. |
 | 6a. Accessibility audit and fixes in the simulator | Done, awaiting the owner's review |
 | Finishing pass: summary, PDF, editing places and goals, Erase All | Done, awaiting the owner's review |
+| Largest text, Increase Contrast and Reduce Motion | Done, awaiting the owner's review |
+| "How hard was it?", Quick Add and Reset Samples | Next |
+| Clinic drawing in the guided story | After that |
 | 6b. VoiceOver, Airplane Mode, camera and PDF on a real iPhone | Next, by the owner, using `TESTING.md` |
 | 6c. Feedback from 3 to 5 people | Not started |
 

@@ -25,7 +25,7 @@ struct OutcomeBadge: View {
             .foregroundStyle(tint)
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(background, in: Capsule())
+            .background(background, in: AccessTheme.badgeShape)
             .accessibilityLabel(outcome == .notRecorded ? outcome.displayName : "Outcome: \(outcome.displayName)")
     }
 }
