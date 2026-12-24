@@ -97,6 +97,7 @@ The app should feel like Mail, Notes or Settings, so nobody has to learn it.
 - **Use standard parts:** grouped lists whose rows open a page, + to add, ••• for edit and delete, a menu for filters. Add a custom control only when it clearly helps, as the stage path in a visit does.
 - **Show the main thing first.** Put optional fields and extra detail one tap away, with a label that says what is there. Don't remove them.
 - **Use everyday words:** "What Helped", not "facilitator"; "May Not Be There", not "uncertain support". Change only display labels. The raw values are saved in people's records.
+- **Difficult and helped always look the same:** red warning triangle and green thumbs-up (`FactorKind.symbolName`), in the form, visits and Before You Go. Keep the words in the normal text colour, because red text on iPhone suggests deleting.
 - **Reuse** `VisitRow` and `PlaceRow` for visits and places in any list.
 
 ## Behaviour that is easy to break
@@ -143,6 +144,6 @@ Don't delete the app from a real iPhone to reset it: that erases the owner's rec
 | 5. Guided three-minute story, app icon | Not started. A temporary icon supplied by the owner is in place; the final one is still to be decided. |
 | 6. VoiceOver, offline and real-iPhone testing, tester feedback | Not started |
 
-**Known issues:** tall photos stretch in the PDF; new stages left blank are dropped on save without a message; Erase All leaves old PDFs in temporary storage; photos come only from the library; "How Did It Go?" starts on "Done With a Device or Feature", so an untouched form can save an answer the person didn't choose.
+**Known issues:** tall photos stretch in the PDF; new stages left blank are dropped on save without a message; Erase All leaves old PDFs in temporary storage; photos come only from the library; "How Did It Go?" starts on "Done With a Device or Feature", so an untouched form can save an answer the person didn't choose; with very large text, that answer is cut short in the form.
 
 Update this table, the changelog and the open question whenever a step is finished.

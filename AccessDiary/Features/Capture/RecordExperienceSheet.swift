@@ -479,13 +479,31 @@ struct RecordExperienceSheet: View {
         }
     }
 
+    /// Same red triangle and green thumbs-up as saved visits, so the two rows can be told apart without reading.
     private func addFactorButton(_ title: String, kind: FactorKind, stageID: UUID) -> some View {
-        Button {
+        let tint = kind == .barrier ? AccessTheme.barrier : AccessTheme.facilitator
+        return Button {
             factorRequest = FactorRequest(stageID: stageID, kind: kind)
         } label: {
-            Label(title, systemImage: "plus.circle.fill")
-                .frame(minHeight: 32)
+            HStack(spacing: Space.m) {
+                Image(systemName: kind.symbolName)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tint)
+                    .padding(Space.s)
+                    .frame(minWidth: 36, minHeight: 36)
+                    .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: Space.s, style: .continuous))
+                Text(title)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Space.xs)
+                Image(systemName: "plus")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(tint)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
+        .accessibilityLabel(title)
     }
 
     /// The next unused stage after the last one, so a visit isn't sent backwards from the entrance to parking.

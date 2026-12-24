@@ -4,6 +4,16 @@ Newest first. Each entry says what changed, why, and what was checked.
 
 ## 24 December 2026
 
+### Add What Was Difficult and Add What Helped look different
+
+- In the recording form, the first row now has a red warning triangle and the second a green thumbs-up. These are the same icons used in saved visits and Before You Go.
+
+**Why:** the owner found that the rows looked identical and could only be told apart by reading them.
+
+**Files:** `RecordExperienceSheet.swift`
+
+**Checked:** 35 tests. In the simulator: light mode, dark mode with very large text, and that each row opens its own list. **Not checked:** a real iPhone, listening with VoiceOver.
+
 ### Simpler, more familiar interface
 
 The app now uses the standard iPhone layout: lists whose rows open a page. No feature was removed. Some moved:
